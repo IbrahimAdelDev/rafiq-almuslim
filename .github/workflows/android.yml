@@ -1,0 +1,47 @@
+name: Build Android
+on:
+  push:
+    branches: [main, master]
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 75
+    env:
+      KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+      KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: 17 }
+      - run: npm ci
+      - run: npm test
+      - name: Set version code
+        run: node -e 'const fs=require("fs"),a=JSON.parse(fs.readFileSync("app.json"));a.expo.android.versionCode=Number(process.env.GITHUB_RUN_NUMBER);fs.writeFileSync("app.json",JSON.stringify(a,null,2))'
+      - run: npx expo prebuild --platform android --no-install
+        env: { CI: '1' }
+      - name: Build
+        working-directory: android
+        run: |
+          if [ -n "$KEYSTORE_BASE64" ]; then
+            echo "$KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/upload.jks"
+            ./gradlew assembleRelease bundleRelease --no-daemon \
+              "-Pandroid.injected.signing.store.file=$RUNNER_TEMP/upload.jks" \
+              "-Pandroid.injected.signing.store.password=$KEYSTORE_PASSWORD" \
+              "-Pandroid.injected.signing.key.alias=upload" \
+              "-Pandroid.injected.signing.key.password=$KEYSTORE_PASSWORD"
+          else
+            ./gradlew assembleRelease --no-daemon -PreactNativeArchitectures=arm64-v8a,armeabi-v7a
+          fi
+      - name: Publish files
+        env: { GH_TOKEN: '${{ github.token }}' }
+        run: |
+          mkdir out
+          cp "$(find android/app/build/outputs/apk -name '*.apk' | head -1)" out/rafiq-almuslim.apk
+          aab="$(find android/app/build/outputs/bundle -name '*.aab' 2>/dev/null | head -1)"
+          if [ -n "$aab" ]; then cp "$aab" out/rafiq-almuslim-google-play.aab; fi
+          gh release create "build-$GITHUB_RUN_NUMBER" out/* --title "Rafiq Al-Muslim $GITHUB_RUN_NUMBER" --notes "APK: install on your phone. AAB: upload to Google Play."

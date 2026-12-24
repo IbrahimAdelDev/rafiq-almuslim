@@ -1,0 +1,105 @@
+{
+  "expo": {
+    "name": "رفيق المسلم",
+    "slug": "rafiq-almuslim",
+    "scheme": "rafiqalmuslim",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "icon": "./assets/icon.png",
+    "userInterfaceStyle": "automatic",
+    "platforms": [
+      "android",
+      "ios",
+      "web"
+    ],
+    "ios": {
+      "supportsTablet": true,
+      "bundleIdentifier": "com.ibrahimadel.rafiqalmuslim"
+    },
+    "android": {
+      "package": "com.ibrahimadel.rafiqalmuslim",
+      "versionCode": 1,
+      "adaptiveIcon": {
+        "backgroundColor": "#1f7a5a",
+        "foregroundImage": "./assets/adaptive-foreground.png",
+        "monochromeImage": "./assets/adaptive-mono.png"
+      },
+      "permissions": [
+        "android.permission.USE_EXACT_ALARM",
+        "android.permission.SCHEDULE_EXACT_ALARM",
+        "android.permission.POST_NOTIFICATIONS",
+        "android.permission.RECEIVE_BOOT_COMPLETED",
+        "android.permission.VIBRATE"
+      ],
+      "blockedPermissions": [
+        "android.permission.SYSTEM_ALERT_WINDOW",
+        "android.permission.READ_EXTERNAL_STORAGE",
+        "android.permission.WRITE_EXTERNAL_STORAGE"
+      ]
+    },
+    "plugins": [
+      [
+        "expo-localization",
+        {
+          "supportsRTL": true,
+          "forcesRTL": true
+        }
+      ],
+      [
+        "expo-splash-screen",
+        {
+          "image": "./assets/splash.png",
+          "imageWidth": 180,
+          "backgroundColor": "#f4f1ea",
+          "dark": {
+            "image": "./assets/splash-dark.png",
+            "backgroundColor": "#101814"
+          }
+        }
+      ],
+      [
+        "expo-notifications",
+        {
+          "icon": "./assets/notification.png",
+          "color": "#1f7a5a",
+          "sounds": [
+            "./assets/sounds/prayer_alarm.wav"
+          ],
+          "enableRemoteNotifications": false
+        }
+      ],
+      [
+        "expo-location",
+        {
+          "locationWhenInUsePermission": "نستخدم موقعك أثناء فتح التطبيق لحساب مواقيت الصلاة بدقة في مكانك."
+        }
+      ],
+      "expo-background-task",
+      "expo-font",
+      [
+        "react-native-android-widget",
+        {
+          "fonts": [
+            "./assets/fonts/Cairo_400Regular.ttf",
+            "./assets/fonts/Cairo_600SemiBold.ttf",
+            "./assets/fonts/Cairo_700Bold.ttf"
+          ],
+          "widgets": [
+            {
+              "name": "PrayerTimes",
+              "label": "مواقيت الصلاة",
+              "description": "الصلاة القادمة ومواقيت اليوم",
+              "minWidth": "250dp",
+              "minHeight": "110dp",
+              "targetCellWidth": 4,
+              "targetCellHeight": 2,
+              "resizeMode": "horizontal|vertical",
+              "previewImage": "./assets/widget-preview.png",
+              "updatePeriodMillis": 1800000
+            }
+          ]
+        }
+      ]
+    ]
+  }
+}
