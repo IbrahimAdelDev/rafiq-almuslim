@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+  <color name="rq_tx">#FF12231A</color>
+  <color name="rq_mut">#FF456054</color>
+  <color name="rq_pri">#FF0B6B45</color>
+  <color name="rq_on">#2E0B6B45</color>
+</resources>
