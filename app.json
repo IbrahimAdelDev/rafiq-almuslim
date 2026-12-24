@@ -1,0 +1,114 @@
+{
+  "expo": {
+    "name": "رفيق المسلم",
+    "slug": "rafiq-almuslim",
+    "scheme": "rafiqalmuslim",
+    "version": "2.1.0",
+    "orientation": "portrait",
+    "icon": "./assets/icon.png",
+    "userInterfaceStyle": "automatic",
+    "platforms": [
+      "android",
+      "ios",
+      "web"
+    ],
+    "ios": {
+      "supportsTablet": true,
+      "bundleIdentifier": "com.ibrahimadel.rafiqalmuslim",
+      "infoPlist": {
+        "CFBundleDevelopmentRegion": "ar",
+        "CFBundleLocalizations": [
+          "ar"
+        ],
+        "ITSAppUsesNonExemptEncryption": false
+      }
+    },
+    "android": {
+      "package": "com.ibrahimadel.rafiqalmuslim",
+      "versionCode": 1,
+      "adaptiveIcon": {
+        "backgroundColor": "#1f7a5a",
+        "foregroundImage": "./assets/adaptive-foreground.png",
+        "monochromeImage": "./assets/adaptive-mono.png"
+      },
+      "permissions": [
+        "android.permission.USE_EXACT_ALARM",
+        "android.permission.SCHEDULE_EXACT_ALARM",
+        "android.permission.POST_NOTIFICATIONS",
+        "android.permission.RECEIVE_BOOT_COMPLETED",
+        "android.permission.VIBRATE"
+      ],
+      "blockedPermissions": [
+        "android.permission.SYSTEM_ALERT_WINDOW",
+        "android.permission.READ_EXTERNAL_STORAGE",
+        "android.permission.WRITE_EXTERNAL_STORAGE"
+      ]
+    },
+    "plugins": [
+      [
+        "expo-localization",
+        {
+          "supportsRTL": true,
+          "forcesRTL": true
+        }
+      ],
+      [
+        "expo-splash-screen",
+        {
+          "image": "./assets/splash.png",
+          "imageWidth": 180,
+          "backgroundColor": "#F2F6F1",
+          "dark": {
+            "image": "./assets/splash-dark.png",
+            "backgroundColor": "#000000"
+          }
+        }
+      ],
+      [
+        "expo-notifications",
+        {
+          "icon": "./assets/notification.png",
+          "color": "#1f7a5a",
+          "sounds": [
+            "./assets/sounds/prayer_alarm.wav",
+            "./assets/sounds/adhan.ogg",
+            "./assets/sounds/adhan_fajr.ogg",
+            "./assets/sounds/adhan_ios.wav",
+            "./assets/sounds/adhan_fajr_ios.wav"
+          ],
+          "enableRemoteNotifications": false
+        }
+      ],
+      [
+        "expo-location",
+        {
+          "locationWhenInUsePermission": "نستخدم موقعك أثناء فتح التطبيق لحساب مواقيت الصلاة بدقة في مكانك."
+        }
+      ],
+      "expo-background-task",
+      "expo-font",
+      [
+        "expo-widgets",
+        {
+          "groupIdentifier": "group.com.ibrahimadel.rafiqalmuslim",
+          "widgets": [
+            {
+              "name": "PrayerTimes",
+              "displayName": "مواقيت الصلاة",
+              "description": "الصلاة القادمة وعد تنازلي والتاريخ الهجري",
+              "ios": {
+                "supportedFamilies": [
+                  "systemSmall",
+                  "systemMedium",
+                  "systemLarge",
+                  "accessoryRectangular",
+                  "accessoryInline"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    ]
+  }
+}
