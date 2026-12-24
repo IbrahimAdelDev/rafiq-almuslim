@@ -1,0 +1,95 @@
+name: Build Android + iPhone
+on:
+  push:
+    branches: [main, master]
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  android:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    env:
+      KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+      KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: 17 }
+      - run: npm ci
+      - run: npm test
+      - run: node scripts/set-build-number.mjs
+      - run: npx expo prebuild --platform android --no-install
+        env: { CI: '1' }
+      # مقاطع iPhone مش محتاجينها في أندرويد
+      - run: rm -f android/app/src/main/res/raw/ios_*.caf
+      - name: Build
+        working-directory: android
+        run: |
+          if [ -n "$KEYSTORE_BASE64" ]; then
+            echo "$KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/upload.jks"
+            sign=("-Pandroid.injected.signing.store.file=$RUNNER_TEMP/upload.jks" \
+              "-Pandroid.injected.signing.store.password=$KEYSTORE_PASSWORD" \
+              "-Pandroid.injected.signing.key.alias=upload" \
+              "-Pandroid.injected.signing.key.password=$KEYSTORE_PASSWORD")
+            ./gradlew bundleRelease --no-daemon "${sign[@]}"
+          else
+            sign=()
+          fi
+          # ملف لكل نوع معالج، فالحجم أصغر بكتير
+          mkdir -p ../out
+          for abi in arm64-v8a armeabi-v7a; do
+            rm -rf app/build/outputs/apk
+            ./gradlew assembleRelease --no-daemon "-PreactNativeArchitectures=$abi" "${sign[@]}"
+            name=rafiq-almuslim; if [ "$abi" = armeabi-v7a ]; then name=rafiq-almuslim-old-phones; fi
+            cp "$(find app/build/outputs/apk -name '*.apk' | head -1)" "../out/$name.apk"
+            test "$(unzip -l "../out/$name.apk" | grep -o 'lib/[^/]*' | sort -u)" = "lib/$abi"
+          done
+      - name: Collect
+        run: |
+          aab="$(find android/app/build/outputs/bundle -name '*.aab' 2>/dev/null | head -1)"
+          if [ -n "$aab" ]; then cp "$aab" out/rafiq-almuslim-google-play.aab; fi
+      - uses: actions/upload-artifact@v4
+        with: { name: android, path: out }
+
+  iphone:
+    runs-on: macos-26
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - run: npm ci
+      - run: node scripts/set-build-number.mjs
+      - run: npx expo prebuild --platform ios --no-install
+        env: { CI: '1' }
+      - run: pod install
+        working-directory: ios
+      - name: Build unsigned IPA
+        run: |
+          set -o pipefail
+          ws="$(ls -d ios/*.xcworkspace | head -1)"
+          scheme="$(basename "$ws" .xcworkspace)"
+          xcodebuild -workspace "$ws" -scheme "$scheme" -configuration Release -sdk iphoneos -destination 'generic/platform=iOS' \
+            -derivedDataPath build CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" 2>&1 | tail -n 400
+          app="$(ls -d build/Build/Products/Release-iphoneos/*.app | head -1)"
+          # نثبّت صلاحية App Group في الملف عشان الودجت يقرأ المواقيت بعد التوقيع
+          for ext in "$app"/PlugIns/*.appex; do codesign -f -s - --entitlements ios/ExpoWidgetsTarget/ExpoWidgetsTarget.entitlements "$ext"; done
+          codesign -f -s - --entitlements "ios/$scheme/$scheme.entitlements" "$app"
+          mkdir -p Payload out
+          cp -R "$app" Payload/
+          zip -qry out/rafiq-almuslim-unsigned.ipa Payload
+      - uses: actions/upload-artifact@v4
+        with: { name: iphone, path: out }
+
+  release:
+    needs: [android, iphone]
+    if: ${{ always() && (needs.android.result == 'success' || needs.iphone.result == 'success') }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with: { path: files, merge-multiple: true }
+      - env: { GH_TOKEN: '${{ github.token }}', GH_REPO: '${{ github.repository }}' }
+        run: gh release create "app-$GITHUB_RUN_NUMBER-$GITHUB_RUN_ATTEMPT" files/* --target "$GITHUB_SHA" --title "Rafiq Al-Muslim $GITHUB_RUN_NUMBER" --notes "rafiq-almuslim.apk - most Android phones. rafiq-almuslim-old-phones.apk - very old 32-bit phones. AAB - Google Play. IPA - iPhone, needs signing."
