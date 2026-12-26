@@ -1,0 +1,14 @@
+{
+  "extends": "expo/tsconfig.base",
+  "compilerOptions": {
+    "strict": true,
+    "allowImportingTsExtensions": true
+  },
+  "exclude": [
+    "scripts",
+    "node_modules",
+    "android",
+    "ios",
+    "src/icons.js"
+  ]
+}
