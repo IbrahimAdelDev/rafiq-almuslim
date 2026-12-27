@@ -1,0 +1,20 @@
+plugins {
+  id 'com.android.library'
+  id 'expo-module-gradle-plugin'
+}
+
+group = 'expo.modules.liverecite'
+version = '1.0.0'
+
+android {
+  namespace "expo.modules.liverecite"
+  defaultConfig {
+    versionCode 1
+    versionName '1.0.0'
+  }
+}
+
+dependencies {
+  // محرك متابعة التلاوة على الجهاز (رخصة MIT)
+  implementation 'dev.tilawa:tilawa-android:3.0.0'
+}
