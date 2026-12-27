@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+  <string name="rq_small">مواقيت الصلاة، مربع صغير</string>
+  <string name="rq_strip">مواقيت الصلاة، شريط</string>
+  <string name="rq_medium">مواقيت الصلاة، مستطيل</string>
+  <string name="rq_large">مواقيت الصلاة، مربع كبير</string>
+  <string name="rq_desc">الصلاة القادمة وعد تنازلي والتاريخ الهجري</string>
+</resources>
