@@ -72,7 +72,7 @@ def state(tag):
     d=sh('dumpsys audio');i=d.find('Audio Focus stack');f=d[i:i+900]
     print('--',tag,media()[0],'| adhan service',sh('dumpsys activity services '+PK+' | grep -c AdhanService').strip(),'| focus',re.findall(r'gain: (\w+) -- flags|loss: (\w+)',f),'| top',sh('dumpsys activity activities | grep -i topResumed').strip()[:120],flush=True)
 def adhan(way):
-    sh(f'monkey -p {PK} -c android.intent.category.LAUNCHER 1');time.sleep(3)
+    sh(f'monkey -p {PK} -c android.intent.category.LAUNCHER 1');time.sleep(3);tap('الإعدادات',2)
     for _ in range(7):
         p=find('جرّب الأذان')
         if p and p[1]<H*0.93: break
@@ -92,7 +92,6 @@ def adhan(way):
     for i in range(6): time.sleep(1);state(way+f' after {i+1}')
     check('quran continues after the adhan: '+way,playing(),media());shot('after-'+way)
     sh('input keyevent KEYCODE_WAKEUP');sh('wm dismiss-keyguard');time.sleep(1)
-tap('الإعدادات',2)
 for w in('open','button','locked'): adhan(w)
 sh('input keyevent BACK')
 sh('input keyevent KEYCODE_WAKEUP');sh('wm dismiss-keyguard');time.sleep(2)
