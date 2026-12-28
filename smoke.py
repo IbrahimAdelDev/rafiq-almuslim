@@ -7,16 +7,18 @@ def sh(c,t=60):
 def shot(name):
     n[0]+=1;open(f'shots/{n[0]:02d}-{name}.png','wb').write((lambda:sp.run(['timeout','20','adb','exec-out','screencap','-p'],capture_output=True).stdout)())
 def ui():
-    for _ in range(5):
-        r=sh('uiautomator dump /sdcard/u.xml >/dev/null 2>&1 && cat /sdcard/u.xml && rm /sdcard/u.xml')
+    r=''
+    for _ in range(4):
+        r=sh('rm -f /data/local/tmp/u.xml; uiautomator dump /data/local/tmp/u.xml 2>&1; cat /data/local/tmp/u.xml 2>&1',40)
         if '<hierarchy' in r:
-            try:return ET.fromstring(r[r.index('<?xml'):])
-            except Exception: pass
-        time.sleep(.4)
+            try:return ET.fromstring(r[r.index('<?xml'):r.rindex('>')+1])
+            except Exception as e: print('  E xml',e)
+        time.sleep(.5)
+    print('  no dump because',repr(r[:200]),'| load',sh('cat /proc/loadavg').strip(),'| focus',sh('dumpsys window | grep mCurrentFocus').strip(),flush=True)
     return None
 def find(txt):
     x=ui()
-    if x is None: print('  no ui dump');return None
+    if x is None: return None
     for e in x.iter('node'):
         s=(e.get('content-desc')or'')+'|'+(e.get('text')or'')
         if txt in s:
