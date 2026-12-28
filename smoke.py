@@ -49,6 +49,7 @@ time.sleep(25)
 shot('home')
 check('app is open',PK in sh('dumpsys activity activities | grep -i resumed'))
 for i in range(8):
+    if find("isn't responding"): tap('Close app',6,False);sh(f'monkey -p {PK} -c android.intent.category.LAUNCHER 1');time.sleep(6)
     tap('المصحف',4)
     if tap('شغّل',2,False): break
     print('first screen',ui() is not None and [e.get('text') or e.get('content-desc') for e in ui().iter('node')][:20])
