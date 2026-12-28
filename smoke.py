@@ -53,7 +53,7 @@ for i in range(8):
     if tap('شغّل',2,False): break
     print('first screen',ui() is not None and [e.get('text') or e.get('content-desc') for e in ui().iter('node')][:20])
     sh('settings put global hide_error_dialogs 1');sh(f'monkey -p {PK} -c android.intent.category.LAUNCHER 1');time.sleep(8)
- ;time.sleep(12);shot('playing');print(media());check('plays in app',playing(),media())
+time.sleep(12);shot('playing');print(media());check('plays in app',playing(),media())
 time.sleep(12)
 m=find('مشغّل القرآن');print(m);check('mini player',bool(m));check('moved past the first verse',bool(m) and 'آية 1|' not in m[2],m and m[2])
 sh('input keyevent KEYCODE_HOME');time.sleep(6);check('plays after home',playing(),media())
