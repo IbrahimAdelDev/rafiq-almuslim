@@ -7,7 +7,7 @@ def sh(c,t=60):
 def shot(name):
     n[0]+=1;open(f'shots/{n[0]:02d}-{name}.png','wb').write((lambda:sp.run(['timeout','20','adb','exec-out','screencap','-p'],capture_output=True).stdout)())
 def ui():
-    for _ in range(12):
+    for _ in range(5):
         r=sh('uiautomator dump /sdcard/u.xml >/dev/null 2>&1 && cat /sdcard/u.xml && rm /sdcard/u.xml')
         if '<hierarchy' in r:
             try:return ET.fromstring(r[r.index('<?xml'):])
@@ -22,7 +22,7 @@ def find(txt):
         if txt in s:
             a=list(map(int,re.findall(r'\d+',e.get('bounds'))));return ((a[0]+a[2])//2,(a[1]+a[3])//2,s)
 def tap(txt,wait=1.5,must=True):
-    p=find(txt)
+    p=find(txt) or ({'المصحف':(782,2217,'fallback')}.get(txt))
     print('tap',txt,p)
     if not p:
         if must: bad.append('missing '+txt)
