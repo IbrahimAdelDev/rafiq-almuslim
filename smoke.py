@@ -41,12 +41,12 @@ def check(name,ok,info=''):
     if not ok: bad.append(name)
 size=list(map(int,re.findall(r'\d+',sh('wm size'))[:2]));W,H=size;print(size)
 for p in('POST_NOTIFICATIONS','RECORD_AUDIO','ACCESS_FINE_LOCATION','ACCESS_COARSE_LOCATION'): sh(f'pm grant {PK} android.permission.{p}')
-sh('locksettings set-disabled false');sh('settings put system screen_off_timeout 600000');sh('logcat -c')
+sh('locksettings set-disabled false');sh('settings put system screen_off_timeout 600000');sh('settings put global hide_error_dialogs 1');sh('logcat -c');time.sleep(20)
 sh(f'monkey -p {PK} -c android.intent.category.LAUNCHER 1');time.sleep(10)
 for i in range(25):
     if find('المصحف'): break
     x=ui();print('waiting',[e.get('text') for e in x.iter('node') if e.get('text')][:8] if x is not None else None,flush=True)
-    w=find('Wait')
+    w=find('Close app')
     if w: sh(f'input tap {w[0]} {w[1]}')
     time.sleep(5)
     if i%6==5: sh(f'monkey -p {PK} -c android.intent.category.LAUNCHER 1')
