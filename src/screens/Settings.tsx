@@ -159,7 +159,7 @@ export default function Settings({ onClose, onChange, banner, onVoice }: { onClo
         <Btn icon={Bell} title={set.sound === 'adhan' ? 'جرّب الأذان' : 'جرّب النغمة'} onPress={() => tryIt('Dhuhr')} />
         {set.sound === 'adhan' ? <Btn icon={Bell} title="جرّب أذان الفجر" onPress={() => tryIt('Fajr')} /> : null}
       </View>
-      <T mut style={{ marginTop: 8 }}>{`هيشتغل بعد 10 ثواني حتى والشاشة مقفولة.${ANDROID ? ' وبيقف من زر الصوت أو زر «إيقاف» في نص الشاشة.' : ''}`}</T>
+      <T mut style={{ marginTop: 8 }}>{`هيشتغل بعد 10 ثواني حتى والشاشة مقفولة.${ANDROID ? ' وبيقف من زر الصوت أو زر «إيقاف» على الشاشة.' : ''}`}</T>
       {msg ? <T style={{ color: t.warn, marginTop: 8 }}>{msg}</T> : null}
       {ANDROID ? (
         <>
@@ -199,7 +199,8 @@ export default function Settings({ onClose, onChange, banner, onVoice }: { onClo
       <T mut style={{ marginTop: 8 }}>الأذكار والأدعية: من كتاب «حصن المسلم» للشيخ سعيد بن علي بن وهف القحطاني، و«جوامع الدعاء» من صحيح مسلم والترمذي وابن ماجه. الآيات من نص المصحف نفسه.</T>
       <T mut style={{ marginTop: 8 }}>التعرف على التلاوة: مشروع Tilawa المفتوح (رخصة MIT)، ومرجعه نص مصحف تنزيل tanzil.net (رخصة CC BY 3.0).</T>
       <T mut style={{ marginTop: 8 }}>تلاوات الحفظ: المشايخ محمود خليل الحصري ومحمد صديق المنشاوي ومشاري راشد العفاسي، من مشروع everyayah.com، وحقوقها لأصحابها. وبصمات الملفات من مشروع Maqra (رخصة MIT).</T>
-      <T mut style={{ marginTop: 8 }}>تسجيلات الأذان من Wikimedia Commons: Adam-synagda (CC0)، ejaz215 وBesim Azemi من المركز الإسلامي في مالمو (CC BY 3.0)، وAndrewler وEsetok وAtcovi وIsaacayodele32 (CC BY-SA 4.0)، مع ضبط وتعلية الصوت.</T>
+      <T mut style={{ marginTop: 8 }}>الأذان الأساسي بصوت الشيخ ناصر القطامي، وحقوقه لأصحابه. صورة المسجد الحرام في شاشة الأذان: Izuddin Helmi Adnan من Unsplash.</T>
+      <T mut style={{ marginTop: 8 }}>باقي تسجيلات الأذان من Wikimedia Commons: Adam-synagda (CC0)، ejaz215 وBesim Azemi من المركز الإسلامي في مالمو (CC BY 3.0)، وAndrewler وEsetok وAtcovi وIsaacayodele32 (CC BY-SA 4.0)، مع ضبط وتعلية الصوت.</T>
       <Pressable accessibilityRole="button" accessibilityState={{ expanded: privacy }} onPress={() => setPrivacy(!privacy)} style={{ minHeight: 48, justifyContent: 'center', marginTop: 14 }}><T style={{ color: t.pri, fontFamily: F.semi }}>سياسة الخصوصية</T></Pressable>
       {privacy ? PRIVACY.map((x) => <T key={x} mut style={{ marginBottom: 8 }}>{x}</T>) : null}
       <Text style={{ fontFamily: F.head, fontSize: 19, lineHeight: 34, color: t.pri, textAlign: 'center', marginTop: 14, borderTopWidth: 1, borderColor: t.hair, paddingTop: 18 }}>خالصًا لوجه الله لعله يتقبل منا</Text>

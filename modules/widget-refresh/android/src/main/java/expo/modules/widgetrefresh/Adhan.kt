@@ -31,7 +31,7 @@ class AdhanItem(val at: Long, val name: String, val title: String, val body: Str
 
 /** جدولة الأذان. الخطة (30 يومًا) محسوبة في التطبيق ومحفوظة هنا، فتتجدد بعد إعادة التشغيل من غير فتح التطبيق. */
 object Adhan {
-  const val DEFAULT = "calm"
+  const val DEFAULT = "qatami"
   private const val PLAN = "plan"
   private const val FIRST_CODE = 7100
   /** نجدول أقرب 12 أذانًا، وكل أذان يعيد جدولة اللي بعده */
@@ -91,6 +91,7 @@ object Adhan {
   }
 
   private fun raw(sound: String): Int = when (sound) {
+    "calm" -> R.raw.adhan_calm
     "madina" -> R.raw.adhan_madina
     "studio" -> R.raw.adhan_studio
     "short" -> R.raw.adhan_short
@@ -98,7 +99,7 @@ object Adhan {
     "nigeria" -> R.raw.adhan_nigeria
     "fajr" -> R.raw.adhan_fajr
     "bell" -> R.raw.rq_bell
-    else -> R.raw.adhan_calm
+    else -> R.raw.adhan_qatami
   }
 
   /** يجهّز المشغّل. الصوت إما اسم تسجيل داخل التطبيق أو ملف اختاره المستخدم (file://). */

@@ -61,7 +61,7 @@ export interface Settings {
 /** auto = من GPS، وغير كده تقريبي من المنطقة الزمنية */
 export interface Place { lat: number; lng: number; name: string; auto: boolean; tz: string; cc: string }
 
-const DEFAULTS: Settings = { method: 'auto', asr: 0, offsets: {}, alarms: {}, h24: false, hijri: 0, sound: 'adhan', voice: 'calm', loud: true, volume: 100, volumes: {} };
+const DEFAULTS: Settings = { method: 'auto', asr: 0, offsets: {}, alarms: {}, h24: false, hijri: 0, sound: 'adhan', voice: 'qatami', loud: true, volume: 100, volumes: {} };
 export const volumeOf = (s: Settings, k: PrayerKey) => s.volumes[k] ?? s.volume;
 const ZONES = geo.zones as unknown as Record<string, [number, number, string]>;
 const COUNTRIES = geo.countries as Record<string, string>;
@@ -80,8 +80,13 @@ export function placeFromTz(tz: string): Place {
 }
 export const countryOfTz = (tz: string) => ZONES[tz]?.[2] ?? 'EG';
 
-export const getSettings = (): Settings => ({ ...DEFAULTS, ...store.get<Partial<Settings>>('settings', {}) });
-export const saveSettings = (s: Settings) => store.set('settings', s);
+/** base = رقم الأذان الأساسي وقت الحفظ. الأساسي اتغيّر في 4.5: اللي حافظ إعدادات أقدم بينتقل له مرة واحدة، إلا لو مختار ملف من موبايله */
+const BASE = 2;
+export function getSettings(): Settings {
+  const { base, ...s } = store.get<Partial<Settings> & { base?: number }>('settings', {});
+  return { ...DEFAULTS, ...s, ...(base !== BASE && s.voice !== 'custom' ? { voice: DEFAULTS.voice } : {}) };
+}
+export const saveSettings = (s: Settings) => store.set('settings', { ...s, base: BASE });
 /** آخر موقع محفوظ؛ ولو الجهاز انتقل لمنطقة زمنية تانية نستخدم المنطقة الجديدة لحد ما GPS يتحدّث */
 export function getPlace(): Place {
   const tz = deviceTz(), p = store.get<Place | null>('place', null);

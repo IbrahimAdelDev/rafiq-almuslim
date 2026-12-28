@@ -3,7 +3,7 @@
     "name": "رفيق المسلم",
     "slug": "rafiq-almuslim",
     "scheme": "rafiqalmuslim",
-    "version": "4.4.0",
+    "version": "4.5.0",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "automatic",
@@ -75,6 +75,7 @@
           "icon": "./assets/notification.png",
           "color": "#1f7a5a",
           "sounds": [
+            "./assets/sounds/ios_qatami.caf",
             "./assets/sounds/ios_calm.caf",
             "./assets/sounds/ios_madina.caf",
             "./assets/sounds/ios_studio.caf",

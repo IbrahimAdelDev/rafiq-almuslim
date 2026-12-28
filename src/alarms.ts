@@ -24,8 +24,8 @@ const NOTES = ANDROID ? 90 : 19;
 export function soundFor(k: PrayerKey, s: Settings): string {
   if (s.sound === 'bell') return 'bell';
   if (k === 'Fajr') return ANDROID && s.ownFajr ? s.ownFajr.uri : 'fajr';
-  if (s.voice === 'custom') return ANDROID && s.own ? s.own.uri : 'calm';
-  return VOICES.some((v) => v.id === s.voice) ? s.voice : 'calm';
+  if (s.voice === 'custom') return ANDROID && s.own ? s.own.uri : 'qatami';
+  return VOICES.some((v) => v.id === s.voice) ? s.voice : 'qatami';
 }
 const item = (k: PrayerKey, at: number, s: Settings, title = `حان الآن موعد صلاة ${NAMES[k]}`, body = `${fmt(new Date(at), s.h24)}، حيّ على الصلاة`) => ({ at, name: NAMES[k], title, body, sound: soundFor(k, s), volume: s.loud ? volumeOf(s, k) : 0 });
 
