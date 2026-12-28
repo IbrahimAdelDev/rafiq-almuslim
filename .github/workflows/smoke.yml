@@ -1,0 +1,38 @@
+name: Emulator check
+on:
+  push: { branches: [smoke-test] }
+jobs:
+  emulator:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: 17 }
+      - run: npm ci
+      - run: npm test
+      - run: npx expo prebuild --platform android --no-install
+        env: { CI: '1' }
+      - run: rm -f android/app/src/main/res/raw/ios_*.caf
+      - run: ./gradlew assembleRelease --no-daemon -PreactNativeArchitectures=x86_64
+        working-directory: android
+      - run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
+      - uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          target: google_apis
+          arch: x86_64
+          profile: pixel_6
+          force-avd-creation: false
+          emulator-options: -no-window -gpu swiftshader_indirect -no-boot-anim -camera-back none
+          disable-animations: true
+          script: |
+            adb install -r $(find android/app/build/outputs/apk -name '*.apk' | head -1)
+            python3 smoke.py
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: shots, path: shots }
