@@ -100,7 +100,7 @@ class QuranService : MediaSessionService(), Player.Listener {
 
   private fun basmala(s: Int) = s != 0 && s != 8
 
-  fun load(l: Library, ayah: Int, play: Boolean, repeat: Boolean) {
+  internal fun load(l: Library, ayah: Int, play: Boolean, repeat: Boolean) {
     library = l
     val s = l.surahOf(ayah)
     val near = listOf(s - 1, s, s + 1).filter { it in l.surahs.indices }
