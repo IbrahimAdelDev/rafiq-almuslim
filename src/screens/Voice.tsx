@@ -11,6 +11,7 @@ import { hijri } from '../hijri';
 import { reciter } from '../hifz';
 import { Ear, GearSix, Microphone, SpeakerHigh, UserSound } from '../icons';
 import { markSalah } from '../plan';
+import * as quranPlayer from '../player';
 import { addDays, getPlace, getSettings, NAMES, SALAH, timesFor, upcoming } from '../prayer';
 import { quran, surahOf } from '../quran';
 import { ayahFile, download, getHifz, has, touch, uriOf } from '../recite';
@@ -18,28 +19,28 @@ import { hush, say } from '../say';
 import { qibla } from '../solar';
 import * as store from '../store';
 import { F, useTheme } from '../theme';
-import { clockWords, gapFor, gapWords, nextGap, spanWords, timesWords, understand, type Cmd, type Seg } from '../voice';
+import { clockWords, gapFor, gapWords, nextGap, spanWords, timesWords, understand, yesNo, type Cmd, type Seg } from '../voice';
 import { getVoice, setVoice } from '../voicecfg';
 import { book, dhikrJob, endOf, headMs, placeSaid, quranJob, surahSaid, type Item, type Job } from '../voicejobs';
 import { getSalah, setSalah } from '../worship';
 
-type Phase = 'idle' | 'talk' | 'play' | 'gap' | 'listen' | 'count' | 'qibla';
-const LABEL: Record<Phase, string> = { idle: 'المس الشاشة واتكلم', talk: 'بتكلم', play: 'اسمع', gap: 'قول ورا القارئ', listen: 'سامعك، اتكلم', count: 'المس مع كل مرة', qibla: 'القبلة' };
+type Phase = 'idle' | 'bg' | 'talk' | 'play' | 'gap' | 'listen' | 'count' | 'qibla';
+const LABEL: Record<Phase, string> = { idle: 'المس الشاشة واتكلم', bg: 'القرآن شغال', talk: 'بتكلم', play: 'اسمع', gap: 'قول ورا القارئ', listen: 'سامعك، اتكلم', count: 'المس مع كل مرة', qibla: 'القبلة' };
 const LABEL_F: Record<Phase, string> = { ...LABEL, idle: 'المسي الشاشة واتكلمي', play: 'اسمعي', gap: 'قولي ورا القارئ', listen: 'سامعاكي، اتكلمي', count: 'المسي مع كل مرة' };
 const sleep = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
 const buzz = (n: 'tap' | 'turn' | 'ok') => { (n === 'ok' ? Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success) : Haptics.impactAsync(n === 'tap' ? Haptics.ImpactFeedbackStyle.Medium : Haptics.ImpactFeedbackStyle.Light)).catch(() => {}); };
 
 /** وضع الصوت: شاشة واحدة كلها زر. لمسة = أمر، سحب = التالي والسابق، ضغطة طويلة = مساعدة. */
-export default function Voice({ go, onGo, onSettings }: { go: string | null; onGo: () => void; onSettings: () => void }) {
+export default function Voice({ go, onGo, onSettings, onExit }: { go: string | null; onGo: () => void; onSettings: () => void; onExit: () => void }) {
   const t = useTheme(), ins = useSafeAreaInsets(), fem = getVoice().fem, b = useMemo(book, []);
   const [phase, setPhase] = useState<Phase>('idle'), [text, setText] = useState(''), [title, setTitle] = useState(''), [left, setLeft] = useState(0), [ayah, setAyah] = useState(-1);
   const player = useAudioPlayer(null, { updateInterval: 80 }), st = useAudioPlayerStatus(player);
-  const R = useRef({ run: 0, phase: 'idle' as Phase, job: null as Job | null, n: 0, sel: -1, selAt: 0, count: 0, need: null as Item['count'] | null, uri: '', at: 0, playing: null as null | { b?: number; t: number; heard: boolean; end: (ok: boolean) => void }, touched: '', awayAt: 0, alive: true }).current;
+  const R = useRef({ run: 0, phase: 'idle' as Phase, job: null as Job | null, n: 0, sel: -1, selAt: 0, count: 0, need: null as Item['count'] | null, uri: '', at: 0, playing: null as null | { b?: number; t: number; heard: boolean; end: (ok: boolean) => void }, touched: '', /** آخر حاجة اتشغلت كانت في المشغّل المتواصل */ far: false, awayAt: 0, alive: true }).current;
   /** صيغة الكلام: مؤنث أو مذكر */
   const g = (f: string, m: string) => (getVoice().fem ? f : m);
   const to = (p: Phase) => { R.phase = p; if (R.alive) { setPhase(p); if (p !== 'play' && p !== 'gap') setAyah(-1); } };
   /** يوقف كل حاجة شغالة ويرجّع رقم الجولة الجديدة */
-  const halt = () => { R.run++; hush(); deaf(); const p = R.playing; R.playing = null; try { player.pause(); } catch { /* اتقفل */ } p?.end(false); return R.run; };
+  const halt = () => { R.run++; quranPlayer.pause(); hush(); deaf(); const p = R.playing; R.playing = null; try { player.pause(); } catch { /* اتقفل */ } p?.end(false); return R.run; };
 
   /* ---- صوت القارئ ---- */
   const loading = useRef(new Map<number, Promise<boolean>>()).current;
@@ -89,6 +90,22 @@ export default function Voice({ go, onGo, onSettings }: { go: string | null; onG
   /* ---- الكلام ---- */
   const talk = async (s: string, after?: () => void) => { const run = halt(); to('talk'); setText(s); await say(s); if (R.run !== run) return; to('idle'); after?.(); };
 
+  /* ---- المشغّل المتواصل: بيكمل بعد الخروج وقفل الشاشة ---- */
+  const far = quranPlayer.usePlay();
+  const playFar = async (i: number, intro: string) => {
+    const run = halt();
+    R.job = null; R.far = true; to('talk');
+    if (intro) { setText(intro); await say(`${intro} أَعُوذُ بِاللَّهِ مِنَ الشَّيْطَانِ الرَّجِيمِ`); if (R.run !== run) return; }
+    quranPlayer.playFrom(i, getVoice().reciter); setText(''); to('bg');
+  };
+  useEffect(() => {
+    if (far.on) { const s = quran().s[surahOf(far.ayah)]; if (R.far && getVoice().stop?.i !== far.ayah) setVoice({ stop: { i: far.ayah, to: s[2] + s[3] - 1 } }); }
+    // رجعنا والتشغيل شغال من قبلها، أو اتشغل من شاشة القفل
+    if (far.playing && R.phase === 'idle') { R.job = null; R.far = true; to('bg'); }
+    if (R.phase === 'bg' && far.error) talk(g('النت مش شغال والآية دي لسه مانزلتش. لما يرجع المسي الشاشة وقولي كمّل.', 'النت مش شغال والآية دي لسه مانزلتش. لما يرجع المس الشاشة وقول كمّل.'));
+    if (R.phase === 'bg' && !far.playing) to('idle');
+  }, [far]);
+
   /* ---- التشغيل ---- */
   const savePlace = (job: Job, i: number) => {
     if (job.kind !== 'q' || job.size < 5) return;
@@ -98,7 +115,7 @@ export default function Voice({ go, onGo, onSettings }: { go: string | null; onG
   };
   const play = async (job: Job, n = 0, skipIntro = false) => {
     const run = halt();
-    R.job = job; R.n = n; R.sel = -1; to('play'); setTitle(job.title);
+    R.job = job; R.far = false; R.n = n; R.sel = -1; to('play'); setTitle(job.title);
     await setAudioModeAsync({ allowsRecording: false, playsInSilentMode: true, interruptionMode: 'doNotMix', shouldPlayInBackground: false }).catch(() => {});
     if (R.run !== run) return;
     if (!skipIntro) {
@@ -161,8 +178,10 @@ export default function Voice({ go, onGo, onSettings }: { go: string | null; onG
   };
   const resume = () => {
     const s = getVoice().stop;
+    if (R.far && far.on) { halt(); quranPlayer.setPlaying(true); to('bg'); return; }
     if (R.job && R.job.kind === 'd' && R.n < R.job.size) { play(R.job, R.n, true); return; }
     if (R.job && R.job.kind === 'q' && R.job.size < 5) { play(R.job, R.n, true); return; }
+    if (s && !getVoice().repeat) { playFar(s.i, `${placeSaid(s.i)}.`); return; }
     if (s) play(quranJob(s.i, s.to, `سورة ${surahSaid(surahOf(s.i))}`)); else play(quranJob(0, 6, 'سورة الفاتحة'));
   };
 
@@ -206,21 +225,30 @@ export default function Voice({ go, onGo, onSettings }: { go: string | null; onG
     'الصلاة الجاية إمتى. الساعة كام. القبلة فين. سبحة.',
     g('وفي أي وقت المسي الشاشة وقولي: وقف، أو كمّل، أو كرر.', 'وفي أي وقت المس الشاشة وقول: وقف، أو كمّل، أو كرر.'),
     g('ولو قلتي: من غير ترديد، القارئ يقرا على طول. ولو قلتي: ردد، يقف عشان تقولي وراه. ولو قلتي: اقف خمس ثواني، دي مدة الوقفة.', 'ولو قلت: من غير ترديد، القارئ يقرا على طول. ولو قلت: ردد، يقف عشان تقول وراه. ولو قلت: اقف خمس ثواني، دي مدة الوقفة.'),
+    g('وعشان القرآن يفضل شغال والشاشة مقفولة، قولي: شغل سورة البقرة في الخلفية.', 'وعشان القرآن يفضل شغال والشاشة مقفولة، قول: شغل سورة البقرة في الخلفية.'),
+    g('ولقفل وضع الصوت، قولي: اقفل وضع الصوت.', 'ولقفل وضع الصوت، قول: اقفل وضع الصوت.'),
     g('واسحبي صباعك يمين للي بعده، وشمال للي قبله.', 'واسحب صباعك يمين للي بعده، وشمال للي قبله.'),
   ].join(' '));
-  const again = () => { if (R.job) play(R.job, R.n, true); else if (text) talk(text); };
-  const set = (p: Parameters<typeof setVoice>[0], s: string) => { setVoice(p); if ('reciter' in p) R.uri = ''; const job = R.job; talk(s, () => { if (job && R.job === job) play(job, R.n, true); }); };
+  const again = () => { if (R.far && far.on) quranPlayer.playFrom(far.ayah, far.reciter); else if (R.job) play(R.job, R.n, true); else if (text) talk(text); };
+  const set = (p: Parameters<typeof setVoice>[0], s: string) => { setVoice(p); if ('reciter' in p) R.uri = ''; const job = R.job, on = R.far && far.on; talk(s, () => { if (on) { if ('reciter' in p || p.repeat === undefined) quranPlayer.playFrom(quranPlayer.now().ayah, getVoice().reciter); else if (p.repeat) { quranPlayer.stop(); resume(); } else quranPlayer.setPlaying(true); } else if (job && R.job === job) play(job, R.n, true); }); };
   const exec = (c: Cmd) => {
     R.sel = -1;
     const now = new Date();
     switch (c.k) {
-      case 'quran': play(quranJob(c.from, c.to, c.name)); break;
+      case 'quran':
+        // من غير ترديد: قراءة متواصلة بتفضل شغالة بعد الخروج. والآيات القليلة زي آية الكرسي بتتقري هنا وتخلص.
+        if (c.bg || (!getVoice().repeat && c.to - c.from >= 4 && c.name !== 'المعوذتين')) { playFar(c.from, `${c.name}.`); break; }
+        if (far.on) quranPlayer.stop();
+        play(quranJob(c.from, c.to, c.name)); break;
+      case 'bg': { const j = R.job, i = j?.kind === 'q' ? j.from! + R.n : getVoice().stop?.i ?? 0; if (R.far && far.on) resume(); else playFar(i, `${placeSaid(i)}.`); break; }
+      case 'exit': confirm(); break;
+      case 'quit': talk('مع السلامة.', () => { if (far.on) quranPlayer.stop(); BackHandler.exitApp(); }); break;
       case 'dhikr': case 'dua': play(dhikrJob(c)); break;
       case 'resume': resume(); break;
-      case 'stop': halt(); to('idle'); setText(''); buzz('turn'); break;
+      case 'stop': halt(); if (far.on) quranPlayer.stop(); R.far = false; to('idle'); setText(''); buzz('turn'); break;
       case 'again': again(); break;
-      case 'next': if (R.job) move(1); else resume(); break;
-      case 'prev': if (R.job) move(-1); else resume(); break;
+      case 'next': if (R.far && far.on) { quranPlayer.step(1); quranPlayer.setPlaying(true); to('bg'); } else if (R.job) move(1); else resume(); break;
+      case 'prev': if (R.far && far.on) { quranPlayer.step(-1); quranPlayer.setPlaying(true); to('bg'); } else if (R.job) move(-1); else resume(); break;
       case 'help': help(); break;
       case 'repeat': set({ repeat: c.on }, c.on ? g('حاضر. القارئ هيقف بعد كل جزء، وقولي وراه.', 'حاضر. القارئ هيقف بعد كل جزء، وقول وراه.') : 'حاضر، من غير وقوف.'); break;
       case 'gap': {
@@ -244,9 +272,23 @@ export default function Voice({ go, onGo, onSettings }: { go: string | null; onG
       }
       case 'count': play({ kind: 'd', title: 'التسبيح', intro: '', size: 1, at: () => ({ segs: [{ say: c.text, flat: true }], label: 'التسبيح', count: { text: c.text, n: c.n } }) }); break;
       case 'qibla': compass(); break;
-      case 'where': { const s = getVoice().stop; talk(R.job ? (R.job.kind === 'q' ? placeSaid(R.job.from! + R.n) : `${R.job.title}، رقم ${R.n + 1} من ${R.job.size}.`) : s ? `آخر مكان في القرآن: ${placeSaid(s.i)}.` : 'مفيش حاجة شغالة.'); break; }
-      case 'settings': talk(g('الإعدادات بتتفتح بضغطة طويلة على الترس اللي فوق على الشمال.', 'الإعدادات بتتفتح بضغطة طويلة على الترس اللي فوق على الشمال.')); break;
+      case 'where': { const s = getVoice().stop; talk(R.far && far.on ? placeSaid(far.ayah) : R.job ? (R.job.kind === 'q' ? placeSaid(R.job.from! + R.n) : `${R.job.title}، رقم ${R.n + 1} من ${R.job.size}.`) : s ? `آخر مكان في القرآن: ${placeSaid(s.i)}.` : 'مفيش حاجة شغالة.'); break; }
+      case 'settings': talk(g('الإعدادات بتتفتح بضغطة طويلة على الترس اللي فوق على الشمال. ولو عايزة تقفلي وضع الصوت، قولي: اقفل وضع الصوت.', 'الإعدادات بتتفتح بضغطة طويلة على الترس اللي فوق على الشمال. ولو عايز تقفل وضع الصوت، قول: اقفل وضع الصوت.')); break;
     }
+  };
+  /** قفل وضع الصوت بيسأل الأول، عشان ماتلاقيش نفسها في شاشة مش عارفة تستخدمها بسبب كلمة اتفهمت غلط */
+  const confirm = async () => {
+    const run = halt(), q = g('هقفل وضع الصوت وأرجع للشكل العادي. قولي أيوه، أو لأ.', 'هقفل وضع الصوت وأرجع للشكل العادي. قول أيوه، أو لأ.');
+    to('talk'); setText(q); await say(q); if (R.run !== run) return;
+    let a: boolean | null = null;
+    for (let n = 0; n < 2 && a === null; n++) {
+      to('listen'); buzz('tap'); await sleep(150); if (R.run !== run) return;
+      const r = await hear(); if (R.run !== run) return;
+      if ('words' in r) a = yesNo(r.words);
+      if (a === null && n === 0) { to('talk'); await say(g('قولي أيوه، أو لأ.', 'قول أيوه، أو لأ.')); if (R.run !== run) return; }
+    }
+    if (!a) { await talk('تمام، وضع الصوت لسه شغال.'); return; }
+    halt(); setVoice({ on: false }); onExit();
   };
   const listen = async (tries = 0) => {
     const run = halt();
@@ -272,11 +314,12 @@ export default function Voice({ go, onGo, onSettings }: { go: string | null; onG
   /** قايمة بالسحب: شغالة من غير نت ومن غير مايك */
   const menu = (): [string, Cmd][] => [
     ['كمّل القرآن', { k: 'resume' }], ['الأذكار دلوقتي', { k: 'dhikr', list: 'now' }], ['أذكار بعد الصلاة', { k: 'dhikr', list: 'p' }], ['أذكار النوم', { k: 'dua', cat: 'sleep', ch: 0, name: 'أذكار النوم' }],
-    ['جزء عم', { k: 'quran', from: quran().j[29], to: 6235, name: 'جزء عم' }], ['آية الكرسي', { k: 'quran', from: 261, to: 261, name: 'آية الكرسي' }], ['الصلاة الجاية', { k: 'nextPrayer' }], ['سبحة', { k: 'count', text: 'سُبْحَانَ اللَّهِ', n: 33 }], ['القبلة', { k: 'qibla' }], ['الساعة كام', { k: 'time' }],
+    ['القرآن في الخلفية، ويفضل شغال والشاشة مقفولة', { k: 'bg' }], ['جزء عم', { k: 'quran', from: quran().j[29], to: 6235, name: 'جزء عم' }], ['آية الكرسي', { k: 'quran', from: 261, to: 261, name: 'آية الكرسي' }], ['الصلاة الجاية', { k: 'nextPrayer' }], ['سبحة', { k: 'count', text: 'سُبْحَانَ اللَّهِ', n: 33 }], ['القبلة', { k: 'qibla' }], ['الساعة كام', { k: 'time' }],
     [getVoice().repeat ? 'من غير ترديد' : 'ردد ورا القارئ', { k: 'repeat', on: !getVoice().repeat }],
   ];
   const swipe = (d: 1 | -1) => {
     buzz('turn');
+    if (R.phase === 'bg') { quranPlayer.step(d); return; }
     if (R.phase === 'qibla' || R.phase === 'listen') { halt(); to('idle'); }
     if (R.job && (R.phase === 'play' || R.phase === 'gap' || R.phase === 'count')) { if (R.phase === 'count' && d > 0 && R.n + 1 >= R.job.size) { R.job = null; talk('تمام.'); } else move(d); return; }
     const l = menu(), fresh = R.sel >= 0 && Date.now() - R.selAt < 30000, n = !fresh ? (d > 0 ? 0 : l.length - 1) : (R.sel + d + l.length) % l.length, first = !fresh;
@@ -313,23 +356,23 @@ export default function Voice({ go, onGo, onSettings }: { go: string | null; onG
   const greetRef = useRef(greet); greetRef.current = greet;
   useEffect(() => {
     R.alive = true;
-    const first = setTimeout(() => { if (R.phase === 'idle' && !R.job) greetRef.current(); }, 600);
+    const first = setTimeout(() => { if (R.phase === 'idle' && !R.job && !quranPlayer.now().playing) greetRef.current(); }, 600);
     const a = AppState.addEventListener('change', (x) => {
-      if (x === 'background') { R.awayAt = Date.now(); halt(); to('idle'); }
-      if (x === 'active' && R.awayAt) { const gone = Date.now() - R.awayAt; R.awayAt = 0; if (gone > 20000) greetRef.current(); }
+      if (x === 'background') { R.awayAt = Date.now(); if (R.phase !== 'bg') { halt(); to('idle'); } }
+      if (x === 'active' && R.awayAt) { const gone = Date.now() - R.awayAt; R.awayAt = 0; if (gone > 20000 && R.phase !== 'bg') greetRef.current(); }
     });
-    const back = BackHandler.addEventListener('hardwareBackPress', () => { if (R.phase === 'idle') return false; halt(); to('idle'); return true; });
-    return () => { clearTimeout(first); a.remove(); back.remove(); R.alive = false; halt(); deactivateKeepAwake('voice').catch(() => {}); };
+    const back = BackHandler.addEventListener('hardwareBackPress', () => { if (R.phase === 'idle' || R.phase === 'bg') return false; halt(); to('idle'); return true; });
+    return () => { clearTimeout(first); a.remove(); back.remove(); R.alive = false; const keep = R.phase === 'bg' && getVoice().on; if (!keep) halt(); deactivateKeepAwake('voice').catch(() => {}); };
   }, []);
   // من إشعار تذكير: نبدأ المطلوب على طول
   useEffect(() => { if (!go) return; onGo(); if (go === 'm' || go === 'e' || go === 'p') play(dhikrJob({ k: 'dhikr', list: go })); else if (go === 'wird') resume(); }, [go]);
-  const busy = phase !== 'idle';
+  const busy = phase !== 'idle' && phase !== 'bg';
   useEffect(() => { if (busy) activateKeepAwakeAsync('voice').catch(() => {}); else deactivateKeepAwake('voice').catch(() => {}); }, [busy]);
 
-  const labels = fem ? LABEL_F : LABEL, I = phase === 'listen' ? Ear : phase === 'play' || phase === 'talk' ? SpeakerHigh : phase === 'gap' ? UserSound : Microphone;
+  const labels = fem ? LABEL_F : LABEL, I = phase === 'listen' ? Ear : phase === 'play' || phase === 'talk' || phase === 'bg' ? SpeakerHigh : phase === 'gap' ? UserSound : Microphone;
   const hot = phase === 'listen' || phase === 'gap' || phase === 'count';
   // الآية بنصها الكامل من المصحف، أو من غير نص خالص لو أطول من الشاشة
-  const verse = ayah >= 0 ? quran().a[ayah] : '', size = verse.length < 160 ? 28 : verse.length < 380 ? 22 : 17;
+  const shown = phase === 'bg' ? far.ayah : ayah, verse = shown >= 0 ? quran().a[shown] : '', size = verse.length < 160 ? 28 : verse.length < 380 ? 22 : 17;
   return (
     <View style={{ flex: 1 }}>
       <View {...pan.panHandlers} accessible accessibilityRole="adjustable" accessibilityLabel={`${labels[phase]}. ${title}`}
@@ -340,7 +383,8 @@ export default function Voice({ go, onGo, onSettings }: { go: string | null; onG
           {phase === 'count' ? <Text style={{ fontFamily: F.bold, fontSize: 84, lineHeight: 110, color: t.on }}>{left}</Text> : <I size={104} color={hot ? t.on : t.pri} weight="fill" />}
         </View>
         <Text style={{ fontFamily: F.head, fontSize: 34, lineHeight: 52, color: t.pri, textAlign: 'center' }}>{labels[phase]}</Text>
-        {title && phase !== 'idle' && phase !== 'listen' ? <Text style={{ fontFamily: F.semi, fontSize: 20, lineHeight: 32, color: t.gold, textAlign: 'center' }}>{title}</Text> : null}
+        {phase === 'bg' ? <Text style={{ fontFamily: F.semi, fontSize: 20, lineHeight: 32, color: t.gold, textAlign: 'center' }}>{`${placeSaid(far.ayah)}. بيفضل شغال والشاشة مقفولة.`}</Text> : null}
+        {title && phase !== 'bg' && phase !== 'idle' && phase !== 'listen' ? <Text style={{ fontFamily: F.semi, fontSize: 20, lineHeight: 32, color: t.gold, textAlign: 'center' }}>{title}</Text> : null}
         {verse ? (verse.length < 800 ? <Text style={{ fontFamily: F.quran, fontSize: size, lineHeight: size * 1.95, color: t.tx, textAlign: 'center', writingDirection: 'rtl' }}>{verse}</Text> : null)
           : <Text numberOfLines={6} style={{ fontFamily: F.semi, fontSize: 25, lineHeight: 46, color: t.tx, textAlign: 'center', writingDirection: 'rtl' }}>{phase === 'listen' ? '' : text}</Text>}
       </View>

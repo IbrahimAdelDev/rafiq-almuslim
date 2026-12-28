@@ -4,7 +4,7 @@ import * as Sharing from 'expo-sharing';
 import { Alert } from 'react-native';
 import { dayKey, get, set } from './store';
 
-const KEYS = ['fin', 'gold', 'todos', 'settings', 'quranStop', 'quranLast', 'quranMarks', 'quranZoom', 'tafsirTab', 'pm_cfg', 'theme', 'remind', 'salah', 'wird', 'hifz', 'zakat', 'voice'];
+const KEYS = ['fin', 'gold', 'todos', 'settings', 'quranStop', 'quranLast', 'quranMarks', 'quranZoom', 'tafsirTab', 'pm_cfg', 'theme', 'remind', 'salah', 'wird', 'hifz', 'zakat', 'voice', 'listen'];
 export async function exportBackup() {
   const data = Object.fromEntries(KEYS.map((k) => [k, get<unknown>(k, null)]).filter(([, v]) => v !== null));
   const f = new File(Paths.cache, `rafiq-almuslim-${dayKey()}.json`);

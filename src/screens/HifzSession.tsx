@@ -11,6 +11,7 @@ import { isLoaded, live as engine, liveReady, LIVE_MB, loadLive, releaseLive, te
 import { arabic, ayahNo, quran, surahName, surahOf } from '../quran';
 import { deleteRecs, download, getHifz, missingKb, recExists, recUri, saveRec, setHifz, sizeText, touch, uriOf } from '../recite';
 import { syncAlarms } from '../alarms';
+import { pause as pauseQuran } from '../player';
 import * as store from '../store';
 import { F, useTheme } from '../theme';
 import { Bar, Btn, Card, H, IconBtn, num, Seg, T } from '../ui';
@@ -68,6 +69,8 @@ export default function HifzSession({ id, onClose }: { id: string; onClose: () =
   const [need, setNeed] = useState(() => missingKb(h.reciter, part.from, part.to));
   const [prog, setProg] = useState<[number, number] | null>(null);
   const gone = useRef(false);
+  // التسميع والحفظ ليهم صوتهم، فالمشغّل المتواصل يقف
+  useEffect(pauseQuran, []);
   useEffect(() => { gone.current = false; return () => { gone.current = true; }; }, []);
   const get = async () => {
     setNote(''); setProg([0, 1]);

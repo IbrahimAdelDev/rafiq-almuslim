@@ -57,7 +57,15 @@ export default function VoiceSettings({ onClose, onAll }: { onClose: () => void;
   return (
     <Sheet title="وضع الصوت" onClose={onClose}>
       <T style={{ lineHeight: 28, marginBottom: 6 }}>التطبيق بيبقى شاشة واحدة كلها زر. لمسة في أي مكان وبعدها الكلام: «شغل سورة يس»، «أذكار الصباح»، «الصلاة الجاية إمتى». القرآن بصوت القارئ، وباقي الكلام بصوت الموبايل.</T>
-      <Toggle label="تشغيل وضع الصوت" sub="هيفتح عليه كل مرة لحد ما يتقفل من هنا" on={v.on} onPress={toggle} last />
+      <View style={{ borderRadius: 20, backgroundColor: t.soft, padding: 14, marginVertical: 8, gap: 8 }}>
+        <T style={{ fontFamily: F.semi, color: t.pri }}>إزاي تشغّله</T>
+        <T style={{ lineHeight: 26 }}>{`من المفتاح اللي تحت.${Platform.OS === 'android' ? ' أو اضغط ضغطة طويلة على أيقونة التطبيق واختار «وضع الصوت».' : ''}`}</T>
+        <T style={{ fontFamily: F.semi, color: t.pri }}>إزاي تقفله</T>
+        <T style={{ lineHeight: 26 }}>{`${hears ? 'المس الشاشة وقول «اقفل وضع الصوت»، وبعدها «أيوه». أو ا' : 'ا'}ضغط ضغطة طويلة على الترس اللي فوق، واقفل نفس المفتاح.`}</T>
+        <T style={{ fontFamily: F.semi, color: t.pri }}>القرآن والشاشة مقفولة</T>
+        <T style={{ lineHeight: 26 }}>{hears ? 'قول «شغل سورة البقرة في الخلفية». أو اختار الوقفة 0 من تحت، وأي سورة تتشغل هتفضل شغالة بعد الخروج.' : 'اختار الوقفة 0 من تحت، وأي سورة تتشغل هتفضل شغالة بعد الخروج.'}</T>
+      </View>
+      <Toggle label="تشغيل وضع الصوت" sub="التطبيق هيفتح عليه كل مرة لحد ما يتقفل" on={v.on} onPress={toggle} last />
       {v.on ? <T mut style={{ lineHeight: 25 }}>اقفل الشاشة دي عشان يبدأ. وللرجوع هنا: ضغطة طويلة على الترس اللي فوق.</T> : null}
       {!hears ? <T style={{ color: t.warn, marginTop: 10, lineHeight: 26 }}>{Platform.OS === 'android' ? 'خدمة التعرف على الكلام مش موجودة أو مقفولة. ثبّت تطبيق Google أو فعّله. لحد ساعتها الاختيار بالسحب يمين وشمال شغال.' : 'الأوامر بالكلام على أندرويد بس حاليًا. على iPhone الاختيار بالسحب يمين وشمال واللمس.'}</T> : null}
       {!mic ? <View style={{ marginTop: 10, gap: 8 }}><T style={{ color: t.warn }}>إذن المايك مقفول، فالأوامر مش هتتسمع.</T><Btn solo title="افتح إعدادات التطبيق" onPress={() => Linking.openSettings()} /></View> : null}

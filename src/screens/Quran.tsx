@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { FlatList, Pressable, Text, TextInput, View } from 'react-native';
-import { BookOpenText, BookmarkSimple, CaretLeft, CaretRight, MagnifyingGlass, Trash, X } from '../icons';
+import { BookOpenText, BookmarkSimple, CaretLeft, CaretRight, Headphones, MagnifyingGlass, Play, Trash, X } from '../icons';
+import { last as heard, playFrom, resume, usePlay } from '../player';
 import { ayahNo, getLast, getMarks, getStop, juzOf, norm, pageOf, PAGES, quran, ref, search, setMarks, surahName, surahOf } from '../quran';
 import { F, useTheme } from '../theme';
 import { Bar, Btn, Card, Glass, H, IconBtn, num, Seg, T } from '../ui';
@@ -16,6 +17,7 @@ export default function Quran({ onReader, pad, hifz, onHifz }: { onReader: (open
   const [tab, setTab] = useState<Tab>('s');
   const [q, setQ] = useState('');
   const [open, setOpen] = useState<{ page: number; i: number | null; track: boolean } | null>(null);
+  const audio = usePlay(), spot = audio.on ? null : heard();
   const stop = getStop(), last = getLast(), marks = getMarks(), Q = quran();
   const found = useMemo(() => search(q), [q]);
   /** track: قراءة الختمة، فمكان الوقوف يتحرك مع الصفحات */
@@ -54,6 +56,18 @@ export default function Quran({ onReader, pad, hifz, onHifz }: { onReader: (open
         </Card>
       )}
       <WirdCard key={seen} onRead={(p) => go(Q.p[p - 1], false, true)} />
+      {audio.on ? null : (
+        <Card>
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
+            <Headphones size={28} color={t.pri} weight="fill" />
+            <View style={{ flex: 1 }}>
+              <H>استمع للقرآن</H>
+              <T mut>{spot ? `وقفت عند سورة ${ref(spot.ayah)}` : 'زر التشغيل جنب أي سورة. بيفضل شغال والشاشة مقفولة.'}</T>
+            </View>
+            <Btn solo small pri icon={Play} title={spot ? 'كمّل' : 'شغّل'} onPress={resume} />
+          </View>
+        </Card>
+      )}
       {last && last.page !== stop?.page ? (
         <Pressable accessibilityRole="button" onPress={() => go(last.i, false)} style={{ minHeight: 44, flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 8, marginBottom: 8 }}>
           <BookOpenText size={18} color={t.mut} /><T mut style={{ flex: 1 }}>{`آخر صفحة فتحتها: سورة ${surahName(surahOf(last.i))}، صفحة ${last.page}`}</T><CaretLeft size={14} color={t.mut} weight="bold" />
@@ -67,15 +81,15 @@ export default function Quran({ onReader, pad, hifz, onHifz }: { onReader: (open
       {q ? null : tabs}
     </>
   );
-  type Item = { key: string; n: string; title: string; sub: string; i: number; quran?: boolean; del?: boolean };
+  type Item = { key: string; n: string; title: string; sub: string; i: number; quran?: boolean; del?: boolean; play?: boolean };
   let items: Item[];
   if (tab === 'h' && !q) items = [];
   else if (q) {
     const clean = norm(q).replace(/^سوره\s*/, '');
     const names = clean.length > 1 ? Q.s.map((s, n) => ({ s, n })).filter(({ s }) => norm(s[0]).includes(clean)) : [];
-    items = [...names.map(({ s, n }) => ({ key: 's' + n, n: String(n + 1), title: `سورة ${s[0]}`, sub: `${s[1]}، ${s[3]} آية`, i: s[2] })), ...found.map((i) => ({ key: 'a' + i, n: String(ayahNo(i)), title: Q.a[i], sub: `${surahName(surahOf(i))}، صفحة ${pageOf(i)}`, i, quran: true }))];
-  } else if (tab === 's') items = Q.s.map((s, n) => ({ key: 's' + n, n: String(n + 1), title: s[0], sub: `${s[1]}، ${s[3]} آية، صفحة ${pageOf(s[2])}`, i: s[2] }));
-  else if (tab === 'j') items = Q.j.map((i, n) => ({ key: 'j' + n, n: String(n + 1), title: `الجزء ${n + 1}`, sub: `يبدأ من ${ref(i)}، صفحة ${pageOf(i)}`, i }));
+    items = [...names.map(({ s, n }) => ({ key: 's' + n, n: String(n + 1), title: `سورة ${s[0]}`, sub: `${s[1]}، ${s[3]} آية`, i: s[2], play: true })), ...found.map((i) => ({ key: 'a' + i, n: String(ayahNo(i)), title: Q.a[i], sub: `${surahName(surahOf(i))}، صفحة ${pageOf(i)}`, i, quran: true }))];
+  } else if (tab === 's') items = Q.s.map((s, n) => ({ key: 's' + n, n: String(n + 1), title: s[0], sub: `${s[1]}، ${s[3]} آية، صفحة ${pageOf(s[2])}`, i: s[2], play: true }));
+  else if (tab === 'j') items = Q.j.map((i, n) => ({ key: 'j' + n, n: String(n + 1), title: `الجزء ${n + 1}`, sub: `يبدأ من ${ref(i)}، صفحة ${pageOf(i)}`, i, play: true }));
   else items = marks.map((i) => ({ key: 'm' + i, n: String(ayahNo(i)), title: Q.a[i], sub: `${surahName(surahOf(i))}، صفحة ${pageOf(i)}`, i, quran: true, del: true }));
   return (
     <FlatList
@@ -92,6 +106,7 @@ export default function Quran({ onReader, pad, hifz, onHifz }: { onReader: (open
             <Text numberOfLines={x.quran ? 2 : 1} style={x.quran ? { fontFamily: F.quran, fontSize: 21, lineHeight: 42, color: t.tx, writingDirection: 'rtl' } : { fontFamily: F.head, fontSize: 18, lineHeight: 30, color: t.tx }}>{x.title}</Text>
             <T mut>{x.sub}</T>
           </View>
+          {x.play ? <IconBtn icon={Play} weight="fill" color={t.pri} label={`استمع إلى ${tab === 's' || q ? 'سورة ' : ''}${x.title.replace(/^سورة /, '')}`} onPress={() => playFrom(x.i)} /> : null}
           {x.del ? <IconBtn icon={Trash} label="حذف العلامة" color={t.warn} onPress={() => { setMarks(marks.filter((m) => m !== x.i)); bump((n) => n + 1); }} /> : null}
         </Pressable>
       )}

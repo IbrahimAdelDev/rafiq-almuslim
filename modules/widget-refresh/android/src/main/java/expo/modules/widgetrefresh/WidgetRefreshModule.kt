@@ -60,6 +60,17 @@ class WidgetRefreshModule : Module() {
       Unit
     }
 
+    /** اختصار في قايمة الضغطة الطويلة على أيقونة التطبيق */
+    Function("setShortcut") { id: String, label: String, url: String ->
+      val c = appContext.reactContext?.applicationContext
+      if (c != null && android.os.Build.VERSION.SDK_INT >= 25) {
+        val open = android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse(url)).setPackage(c.packageName)
+        val s = android.content.pm.ShortcutInfo.Builder(c, id).setShortLabel(label).setIcon(android.graphics.drawable.Icon.createWithResource(c, R.drawable.rq_voice)).setIntent(open).build()
+        c.getSystemService(android.content.pm.ShortcutManager::class.java)?.dynamicShortcuts = listOf(s)
+      }
+      Unit
+    }
+
     Function("is64Bit") {
       android.os.Process.is64Bit()
     }

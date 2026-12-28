@@ -3,6 +3,7 @@ import duas from './data/duas.json';
 import { SALAH, upcoming } from './prayer';
 import { ayahNo, quran, surahName, surahOf } from './quran';
 import type { ReciterId } from './hifz';
+import { edge } from './recite';
 import * as store from './store';
 import { getVoice } from './voicecfg';
 import { cut, phrases, plain, timesWords, VERSES, type Book, type Cmd, type Seg } from './voice';
@@ -14,9 +15,6 @@ export interface Job { kind: 'q' | 'd'; title: string; intro: string; size: numb
 let stops: Record<ReciterId, Record<string, number[]>> | null = null;
 /** أماكن وقف القارئ جوه الآيات الطويلة، محسوبة من الملفات نفسها */
 const stopsOf = (r: ReciterId, i: number) => !getVoice().split ? undefined : (stops ??= require('./data/pauses.json') as Record<ReciterId, Record<string, number[]>>)[r][i];
-/** سكوت أول وآخر ملفات القارئ: e = مكان نهاية التلاوة لو بعدها سكوت طويل، h = سكوت البداية. كله بعُشر الثانية */
-let edges: Record<ReciterId, { e: number[]; h: string }> | null = null;
-const edge = (r: ReciterId) => (edges ??= require('./data/edges.json') as Record<ReciterId, { e: number[]; h: string }>)[r];
 export const endOf = (r: ReciterId, i: number): number | undefined => edge(r).e[i] / 10 || undefined;
 export const headMs = (r: ReciterId, i: number) => parseInt(edge(r).h[i], 36) * 100;
 interface Cat { id: string; name: string; ch: { t: string; i: { b: (string | number[])[]; n: number }[] }[] }
