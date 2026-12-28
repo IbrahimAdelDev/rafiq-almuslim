@@ -2,6 +2,7 @@ package expo.modules.quranplayer
 
 import android.app.PendingIntent
 import android.content.Context
+import android.content.Intent
 import android.content.SharedPreferences
 import androidx.annotation.OptIn
 import androidx.media3.common.AudioAttributes
@@ -58,6 +59,15 @@ class QuranService : MediaSessionService(), Player.Listener {
   }
 
   override fun onGetSession(controllerInfo: MediaSession.ControllerInfo): MediaSession? = session
+
+  /**
+   * شاشة الأذان لما بتتقفل بتوصل هنا كأن التطبيق اتقفل، والتلاوة وقتها واقفة مستنية الأذان يخلص.
+   * فطول ما المستخدم ما وقّفهاش بنفسه بنسيبها تكمّل. الأصل بيقفل الخدمة لو الصوت مش طالع في اللحظة دي.
+   */
+  override fun onTaskRemoved(rootIntent: Intent?) {
+    if (player.playWhenReady && player.playerError == null && player.playbackState != Player.STATE_ENDED && player.playbackState != Player.STATE_IDLE) return
+    super.onTaskRemoved(rootIntent)
+  }
 
   override fun onDestroy() {
     remember()
@@ -141,7 +151,6 @@ class QuranService : MediaSessionService(), Player.Listener {
   }
 
   fun toggle(play: Boolean) {
-    android.util.Log.i("RafiqQuran", "toggle $play")
     if (play && (player.playbackState == Player.STATE_IDLE || player.playerError != null)) player.prepare()
     if (play && player.playbackState == Player.STATE_ENDED) player.seekToDefaultPosition()
     player.playWhenReady = play
@@ -189,8 +198,6 @@ class QuranService : MediaSessionService(), Player.Listener {
     }
   }
 
-  override fun onPlayWhenReadyChanged(ready: Boolean, reason: Int) { android.util.Log.i("RafiqQuran", "ready $ready reason $reason") }
-  override fun onPlaybackSuppressionReasonChanged(reason: Int) { android.util.Log.i("RafiqQuran", "suppressed $reason") }
   override fun onPlayerError(error: PlaybackException) { android.util.Log.w("RafiqQuran", "playback", error) }
 
   fun state(): Map<String, Any> {
