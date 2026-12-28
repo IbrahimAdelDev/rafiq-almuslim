@@ -50,7 +50,7 @@ time.sleep(12)
 m=find('مشغّل القرآن');print(m);check('mini player',bool(m));check('moved past the first verse',bool(m) and 'آية 1|' not in m[2],m and m[2])
 sh('input keyevent KEYCODE_HOME');time.sleep(6);check('plays after home',playing(),media())
 sh('cmd statusbar expand-notifications');time.sleep(2);shot('shade');sh('cmd statusbar collapse')
-sh('input keyevent 26');time.sleep(4);check('plays with screen off',playing());sh('input keyevent 26');time.sleep(2.5);shot('lockscreen')
+sh('input keyevent 26');time.sleep(4);check('plays with screen off',playing());sh('input keyevent 26');time.sleep(2.5);shot('lockscreen');x=ui();print('LOCK',[t for e in x.iter('node') for t in [(e.get('text')or e.get('content-desc')or'').strip()] if t][:30] if x is not None else None)
 sh('wm dismiss-keyguard');sh('input keyevent 82');time.sleep(2)
 a=media();sh('cmd media_session dispatch next');time.sleep(9);b=media();check('next surah from controls',a[1]!=b[1] and playing(),(a,b));shot('after-next')
 # السحب من التطبيقات الأخيرة
@@ -66,14 +66,35 @@ if m:
     q=find('الآية التالية');sh(f'input tap {q[0]} {q[1]}') if q else bad.append('no next ayah');time.sleep(4);shot('sheet-next');check('plays after next ayah',playing(),media())
     sh('input keyevent BACK');time.sleep(1)
 # الأذان وقت التشغيل
-tap('الإعدادات',2);shot('settings')
-for _ in range(6):
-    p=find('جرّب الأذان')
-    if p and p[1]<H*0.93: break
-    sh(f'input swipe {W//2} {int(H*.75)} {W//2} {int(H*.4)} 400');time.sleep(1)
-if p:
-    sh(f'input tap {p[0]} {p[1]}');time.sleep(2);sh('input keyevent 26');time.sleep(14);shot('adhan');check('quran pauses for the adhan',not playing(),media())
-    time.sleep(3);sh('input keyevent KEYCODE_VOLUME_DOWN');time.sleep(5);check('quran continues after the adhan',playing(),media());shot('after-adhan')
+def texts():
+    x=ui();return [t for e in (x.iter('node') if x is not None else []) for t in [(e.get('text')or e.get('content-desc')or'').strip()] if t][:14]
+def state(tag):
+    d=sh('dumpsys audio');i=d.find('Audio Focus stack');f=d[i:i+900]
+    print('--',tag,media()[0],'| adhan service',sh('dumpsys activity services '+PK+' | grep -c AdhanService').strip(),'| focus',re.findall(r'gain: (\w+) -- flags|loss: (\w+)',f),'| top',sh('dumpsys activity activities | grep -i topResumed').strip()[:120],flush=True)
+def adhan(way):
+    sh(f'monkey -p {PK} -c android.intent.category.LAUNCHER 1');time.sleep(3)
+    for _ in range(7):
+        p=find('جرّب الأذان')
+        if p and p[1]<H*0.93: break
+        sh(f'input swipe {W//2} {int(H*.75)} {W//2} {int(H*.4)} 400');time.sleep(1)
+    if not p: bad.append('no adhan button '+way);return
+    state(way+' before');sh(f'input tap {p[0]} {p[1]}')
+    if way=='locked': time.sleep(1);sh('input keyevent 26')
+    ok=False
+    for i in range(20):
+        time.sleep(1)
+        if not playing(): ok=True;break
+    state(way+' during');check('quran pauses for the adhan: '+way,ok);time.sleep(4);state(way+' during +4');print(texts());shot('adhan-'+way)
+    if way=='button':
+        q=find('إيقاف');print(q)
+        if q: sh(f'input tap {q[0]} {q[1]}')
+    else: sh('input keyevent KEYCODE_VOLUME_DOWN')
+    for i in range(6): time.sleep(1);state(way+f' after {i+1}')
+    check('quran continues after the adhan: '+way,playing(),media());shot('after-'+way)
+    sh('input keyevent KEYCODE_WAKEUP');sh('wm dismiss-keyguard');time.sleep(1)
+tap('الإعدادات',2)
+for w in('open','button','locked'): adhan(w)
+sh('input keyevent BACK')
 sh('input keyevent KEYCODE_WAKEUP');sh('wm dismiss-keyguard');time.sleep(2)
 sh(f'monkey -p {PK} -c android.intent.category.LAUNCHER 1');time.sleep(4)
 if tap('قفل المشغّل',3,False): check('close button stops it',not playing(),media())
