@@ -76,7 +76,10 @@ def state(tag):
     d=sh('dumpsys audio');i=d.find('Audio Focus stack');f=d[i:i+900]
     print('--',tag,media()[0],'| adhan service',sh('dumpsys activity services '+PK+' | grep -c AdhanService').strip(),'| focus',re.findall(r'gain: (\w+) -- flags|loss: (\w+)',f),'| top',sh('dumpsys activity activities | grep -i topResumed').strip()[:120],flush=True)
 def adhan(way):
-    sh(f'monkey -p {PK} -c android.intent.category.LAUNCHER 1');time.sleep(3);tap('الإعدادات',2)
+    sh(f'monkey -p {PK} -c android.intent.category.LAUNCHER 1');time.sleep(3)
+    if not playing(): sh('cmd media_session dispatch play');time.sleep(3)
+    if not find('الإعدادات'): tap('المصحف',2)
+    tap('الإعدادات',2)
     for _ in range(7):
         p=find('جرّب الأذان')
         if p and p[1]<H*0.93: break
@@ -88,7 +91,7 @@ def adhan(way):
     for i in range(20):
         time.sleep(1)
         if not playing(): ok=True;break
-    state(way+' during');check('quran pauses for the adhan: '+way,ok);time.sleep(4);state(way+' during +4');print(texts());shot('adhan-'+way)
+    state(way+' during');check('quran pauses for the adhan: '+way,ok);time.sleep(9 if not find('إيقاف') else 1);state(way+' during +4');print(texts());shot('adhan-'+way)
     if way=='button':
         q=find('إيقاف');print(q)
         if q: sh(f'input tap {q[0]} {q[1]}')
@@ -107,5 +110,6 @@ sh('input keyevent KEYCODE_HOME');sh(f'am force-stop {PK}')
 log=sp.run(['adb','logcat','-d'],capture_output=True,text=True,errors='replace').stdout
 open('shots/log.txt','w').write('\n'.join(l for l in log.split('\n') if re.search(r'RafiqQuran|FATAL|AndroidRuntime|ReactNativeJS|ExoPlayer|MediaSession|ForegroundService|'+PK,l))[-400000:])
 check('no crash','FATAL EXCEPTION' not in log)
+print('\n'.join('KEY '+l[:260] for l in log.split('\n') if re.search(r'RafiqQuran|onAudioFocusChange|dispatchFocus|AudioFocus|BECOMING_NOISY|MediaSessionService|MediaNotif|ForegroundServiceStart',l))[-9000:])
 print('RESULT','OK' if not bad else bad)
 sys.exit(0)

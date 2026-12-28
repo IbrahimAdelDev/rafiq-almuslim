@@ -141,6 +141,7 @@ class QuranService : MediaSessionService(), Player.Listener {
   }
 
   fun toggle(play: Boolean) {
+    android.util.Log.i("RafiqQuran", "toggle $play")
     if (play && (player.playbackState == Player.STATE_IDLE || player.playerError != null)) player.prepare()
     if (play && player.playbackState == Player.STATE_ENDED) player.seekToDefaultPosition()
     player.playWhenReady = play
@@ -188,6 +189,8 @@ class QuranService : MediaSessionService(), Player.Listener {
     }
   }
 
+  override fun onPlayWhenReadyChanged(ready: Boolean, reason: Int) { android.util.Log.i("RafiqQuran", "ready $ready reason $reason") }
+  override fun onPlaybackSuppressionReasonChanged(reason: Int) { android.util.Log.i("RafiqQuran", "suppressed $reason") }
   override fun onPlayerError(error: PlaybackException) { android.util.Log.w("RafiqQuran", "playback", error) }
 
   fun state(): Map<String, Any> {
