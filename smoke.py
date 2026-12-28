@@ -5,7 +5,7 @@ def sh(c,t=60):
     try: return sp.run(['adb','shell',c],capture_output=True,text=True,timeout=t).stdout
     except sp.TimeoutExpired: return ''
 def shot(name):
-    n[0]+=1;open(f'shots/{n[0]:02d}-{name}.png','wb').write(sp.run(['adb','exec-out','screencap','-p'],capture_output=True).stdout)
+    n[0]+=1;open(f'shots/{n[0]:02d}-{name}.png','wb').write((lambda:sp.run(['timeout','20','adb','exec-out','screencap','-p'],capture_output=True).stdout)())
 def ui():
     for _ in range(12):
         r=sh('uiautomator dump /sdcard/u.xml >/dev/null 2>&1 && cat /sdcard/u.xml && rm /sdcard/u.xml')
@@ -42,7 +42,15 @@ def check(name,ok,info=''):
 size=list(map(int,re.findall(r'\d+',sh('wm size'))[:2]));W,H=size;print(size)
 for p in('POST_NOTIFICATIONS','RECORD_AUDIO','ACCESS_FINE_LOCATION','ACCESS_COARSE_LOCATION'): sh(f'pm grant {PK} android.permission.{p}')
 sh('locksettings set-disabled false');sh('settings put system screen_off_timeout 600000');sh('logcat -c')
-sh(f'monkey -p {PK} -c android.intent.category.LAUNCHER 1');time.sleep(14);shot('home')
+sh(f'monkey -p {PK} -c android.intent.category.LAUNCHER 1');time.sleep(10)
+for i in range(25):
+    if find('المصحف'): break
+    x=ui();print('waiting',[e.get('text') for e in x.iter('node') if e.get('text')][:8] if x is not None else None,flush=True)
+    w=find('Wait')
+    if w: sh(f'input tap {w[0]} {w[1]}')
+    time.sleep(5)
+    if i%6==5: sh(f'monkey -p {PK} -c android.intent.category.LAUNCHER 1')
+shot('home')
 check('app is open',PK in sh('dumpsys activity activities | grep -i resumed'))
 tap('المصحف',3);shot('quran')
 tap('شغّل',2) ;time.sleep(12);shot('playing');print(media());check('plays in app',playing(),media())
