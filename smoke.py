@@ -8,7 +8,7 @@ def shot(name):
     n[0]+=1;open(f'shots/{n[0]:02d}-{name}.png','wb').write((lambda:sp.run(['timeout','20','adb','exec-out','screencap','-p'],capture_output=True).stdout)())
 def ui():
     r=''
-    for _ in range(4):
+    for _ in range(2):
         r=sh('rm -f /data/local/tmp/u.xml; uiautomator dump /data/local/tmp/u.xml 2>&1; cat /data/local/tmp/u.xml 2>&1',40)
         if '<hierarchy' in r:
             try:return ET.fromstring(r[r.index('<?xml'):r.rindex('>')+1])
@@ -24,7 +24,7 @@ def find(txt):
         if txt in s:
             a=list(map(int,re.findall(r'\d+',e.get('bounds'))));return ((a[0]+a[2])//2,(a[1]+a[3])//2,s)
 def tap(txt,wait=1.5,must=True):
-    p=find(txt) or ({'المصحف':(782,2217,'fallback')}.get(txt))
+    p=(782,2217,'tab') if txt=='المصحف' else find(txt)
     print('tap',txt,p)
     if not p:
         if must: bad.append('missing '+txt)
@@ -45,13 +45,7 @@ size=list(map(int,re.findall(r'\d+',sh('wm size'))[:2]));W,H=size;print(size)
 for p in('POST_NOTIFICATIONS','RECORD_AUDIO','ACCESS_FINE_LOCATION','ACCESS_COARSE_LOCATION'): sh(f'pm grant {PK} android.permission.{p}')
 sh('locksettings set-disabled false');sh('settings put system screen_off_timeout 600000');sh('settings put global hide_error_dialogs 1');sh('logcat -c');time.sleep(20)
 sh(f'monkey -p {PK} -c android.intent.category.LAUNCHER 1');time.sleep(10)
-for i in range(25):
-    if find('المصحف'): break
-    x=ui();print('waiting',[e.get('text') for e in x.iter('node') if e.get('text')][:8] if x is not None else None,flush=True)
-    w=find('Close app')
-    if w: sh(f'input tap {w[0]} {w[1]}')
-    time.sleep(5)
-    if i%6==5: sh(f'monkey -p {PK} -c android.intent.category.LAUNCHER 1')
+time.sleep(25)
 shot('home')
 check('app is open',PK in sh('dumpsys activity activities | grep -i resumed'))
 tap('المصحف',3);shot('quran')
