@@ -3,7 +3,11 @@ import type { PrayerKey } from './solar.ts';
 
 export type Cmd =
   | { k: 'stop' | 'help' | 'resume' | 'again' | 'next' | 'prev' | 'time' | 'date' | 'times' | 'nextPrayer' | 'qibla' | 'slower' | 'faster' | 'settings' | 'where' }
-  | { k: 'quran'; from: number; to: number; name: string }
+  /** bg = يفضل شغال بعد الخروج وقفل الشاشة */
+  | { k: 'quran'; from: number; to: number; name: string; bg?: boolean }
+  | { k: 'bg' }
+  /** قفل وضع الصوت نفسه، أو الخروج من التطبيق كله */
+  | { k: 'exit' | 'quit' }
   | { k: 'repeat'; on: boolean }
   | { k: 'gap'; sec: number | 'auto' | 'more' | 'less' }
   | { k: 'reciter'; id: 'husary' | 'minshawi' | 'mishary' }
@@ -114,6 +118,11 @@ export function parse(said: string, b: Book): Cmd | null {
   const play = (from: number, to: number, name: string): Cmd => ({ k: 'quran', from, to, name });
   const at = (s: number, n: number) => b.s[s - 1][2] + n - 1;
 
+  if (has(/(قفل|طفي|لغ|خرج|وقف|بطل|نهي|شيل)\S* (من )?(ال)?(وضع|نظام|اوامر|خاصيه|تشغيل|مود) (ال)?(صوت|صوتي|صوتيه|اوامر|تشغيل|تحكم)|(ل|ال|لل|علي ال)?(وضع|شكل|تطبيق|نظام) (ال)?(عادي|طبيعي)( |$)/)) return { k: 'exit' };
+  if (has(/(قفل|خرج|طلع)\S* (من )?(ال)?(تطبيق|برنامج|ابلكيشن)|^(اخرجي?|خروج)$/)) return { k: 'quit' };
+  const BG = /(و?تفضل |و?يفضل |خلي\S* |سيب\S* |و )?(شغال\S* )?(في|ف|ب)? ?(ال)?خلفيه|(خلي|سيب)\S* (شغال\S*|يشتغل)( .*)?$|(و?(ال)?شاشه|والموبايل|والتليفون) مقفول\S*|زي (ال)?موسيقي/;
+  if (BG.test(t)) { const r = parse(t.replace(BG, ' '), b); return r?.k === 'quran' ? { ...r, bg: true } : { k: 'bg' }; }
+
   // مدة الوقفة: «اقف خمس ثواني»، «وقفة أطول»، «قد الآية»
   const secs = has(/ثانيتين/) ? 2 : !surah && has(/(^| )(ثانيه|ثواني)( |$)/) ? number(w.filter((x) => !/^ثاني|^ثواني/.test(x))) ?? 1 : null;
   if (secs !== null && secs <= 60) return { k: 'gap', sec: secs };
@@ -179,6 +188,16 @@ export function parse(said: string, b: Book): Cmd | null {
 /** المايك بيرجّع كذا احتمال للجملة: ناخد أول واحد مفهوم */
 export function understand(alts: string[], b: Book): Cmd | null {
   for (const a of alts) { const c = parse(a, b); if (c) return c; }
+  return null;
+}
+
+/** رد على سؤال التأكيد: أيوه أو لأ، أو null لو حاجة تانية */
+export function yesNo(alts: string[]): boolean | null {
+  for (const a of alts) {
+    const w = plain(a).split(' ');
+    if (w.some((x) => /^(لا|لاا|لأ|بلاش|مش|لسه|الغي)$/.test(x))) return false;
+    if (w.some((x) => /^(ايوه|ايوا|اه|اها|نعم|تمام|ماشي|اكيد|متاكده?|موافقه?|اقفلي?|يلا|حاضر|اوكي|صح)$/.test(x))) return true;
+  }
   return null;
 }
 

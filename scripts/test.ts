@@ -9,7 +9,7 @@ import { fastsOn, fromHijri, hijri, nextHijriYear } from '../src/hijri.ts';
 import { fileOf, grade, newPart, NO_HIFZ, oldAudio, oldRecs, RECITERS, slice, toggleWeak, urlsOf, type Rec } from '../src/hifz.ts';
 import { marksOf, newLive, step, toText, wordSizes, type Mark } from '../src/listen.ts';
 import { addQada, alarms, doneWird, markSalah, newWird, night, NO_SALAH, notes, parseDay, ramadanNow, REMIND, rollWird, streak, type Ctx } from '../src/plan.ts';
-import { clockWords, cut, gapFor, parse, phrases, plain, spanWords, speakable, understand, VERSES, type Book } from '../src/voice.ts';
+import { clockWords, cut, gapFor, parse, phrases, plain, spanWords, speakable, understand, VERSES, yesNo, type Book } from '../src/voice.ts';
 import { computeDay, qibla, sunAt, toMakkah } from '../src/solar.ts';
 
 const read = (p: string) => JSON.parse(fs.readFileSync(new URL(p, import.meta.url), 'utf8'));
@@ -313,4 +313,15 @@ test('محرك التسميع المعدّل: موجود وعليه العلام
   const s = fs.readFileSync(new URL('../modules/live-recite/android/src/main/assets/tilawa/tilawa-embedded.js', import.meta.url), 'utf8');
   assert.ok(s.startsWith('/* rafiq-live-1'));
   for (const x of ['__rqBehind = mark === -9998', 'unchecked.push([ev, te])', 'emitted.push(...checkRest())']) assert.equal(s.split(x).length, 2, x);
+});
+test('الأوامر الصوتية: قفل وضع الصوت، والتشغيل في الخلفية', () => {
+  const b = book(), k = (s: string) => { const c = parse(s, b); return c === null ? null : c.k === 'quran' ? `${b.s.findIndex((x) => x[2] <= c.from && c.from < x[2] + x[3]) + 1}${c.bg ? ' bg' : ''}` : c.k; };
+  const want: Record<string, string | null> = {
+    'اقفل وضع الصوت': 'exit', 'اقفلي وضع الصوت': 'exit', 'اخرج من وضع الصوت': 'exit', 'وقف الأوامر الصوتية': 'exit', 'اقفل النظام الصوتي': 'exit', 'اقفل نظام التشغيل الصوتي': 'exit', 'الغي الوضع الصوتي': 'exit', 'ارجع للوضع العادي': 'exit', 'ارجعي للشكل العادي': 'exit',
+    'اقفل التطبيق': 'quit', 'اخرج من البرنامج': 'quit', 'اقفل': 'stop', 'اقفل الصوت': 'stop', 'وقف': 'stop', 'وقف القرآن': 'stop', 'وقف الترديد': 'repeat',
+    'شغل سورة البقرة في الخلفية': '2 bg', 'سورة الكهف والشاشة مقفولة': '18 bg', 'شغلي سورة يس وخليها شغالة': '36 bg', 'شغل في الخلفية': 'bg', 'سيبه شغال': 'bg', 'خليه يفضل شغال في الخلفية': 'bg', 'القرآن في الخلفية': 'bg', 'شغل القرآن زي الموسيقى': 'bg',
+    'سورة البقرة': '2', 'كمل القرآن': 'resume', 'سورة الليل': '92',
+  };
+  for (const [s, w] of Object.entries(want)) assert.equal(k(s), w, s);
+  assert.deepEqual([['أيوه'], ['لأ'], ['لا مش عايزة'], ['ايوه اقفلي'], ['سورة يس'], ['نعم']].map(yesNo), [true, false, false, true, null, true]);
 });

@@ -1,5 +1,5 @@
 import { Directory, File, Paths } from 'expo-file-system';
-import { fileOf, isFixed, NO_HIFZ, oldAudio, oldRecs, urlsOf, type Hifz, type Rec, type ReciterId } from './hifz';
+import { fileOf, isFixed, NO_HIFZ, oldAudio, oldRecs, reciter, urlsOf, type Hifz, type Rec, type ReciterId } from './hifz';
 import { removeLive } from './live';
 import { daysTo } from './plan';
 import { quran } from './quran';
@@ -19,6 +19,15 @@ const root = () => new Directory(Paths.cache, 'tilawa');
 const recDir = () => new Directory(Paths.cache, 'tasmee');
 const audio = (id: ReciterId, i: number) => { const f = ayahFile(i); return new File(root(), id, f.slice(0, 3), isFixed(id, f) ? `fixed-${f}` : f); };
 const make = (d: Directory) => { if (!d.exists) d.create({ intermediates: true, idempotent: true }); };
+
+/** سكوت أول وآخر ملفات القارئ: e = مكان نهاية التلاوة لو بعدها سكوت طويل، h = سكوت البداية. كله بعُشر الثانية */
+let edges: Record<ReciterId, { e: number[]; h: string }> | null = null;
+export const edge = (r: ReciterId) => (edges ??= require('./data/edges.json') as Record<ReciterId, { e: number[]; h: string }>)[r];
+/** كل اللي خدمة التشغيل على أندرويد محتاجاه عن القارئ (modules/quran-player) */
+export function libraryOf(id: ReciterId): string {
+  const s = sum(id), base = (f: string) => urlsOf(id, f).map((u) => u.slice(0, -f.length)), odd = ['010049.mp3', '010050.mp3', '016106.mp3', '016107.mp3'].filter((f) => isFixed(id, f));
+  return JSON.stringify({ id, name: reciter(id).name, root: root().uri, urls: base('002001.mp3'), fixedUrls: odd.length ? base(odd[0]) : [], fixed: odd, h: s.h, k: s.k, e: edge(id).e, msPerKb: id === 'minshawi' ? 64 : 128, s: quran().s.map((x) => [x[0], x[2], x[3]]) });
+}
 
 export const getHifz = (): Hifz => ({ ...NO_HIFZ, ...store.get<Partial<Hifz>>('hifz', {}) });
 export const setHifz = (h: Hifz) => store.set('hifz', h);

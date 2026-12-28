@@ -1,7 +1,8 @@
 import React, { memo, useEffect, useMemo, useRef, useState } from 'react';
 import { BackHandler, ScrollView, Share, Text, View, type NativeScrollEvent, type NativeSyntheticEvent } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { BookOpenText, BookmarkSimple, CaretLeft, CaretRight, Check, MagnifyingGlassMinus, MagnifyingGlassPlus, ShareNetwork, X } from '../icons';
+import { BookOpenText, BookmarkSimple, CaretLeft, CaretRight, Check, MagnifyingGlassMinus, MagnifyingGlassPlus, Play, ShareNetwork, X } from '../icons';
+import { playFrom } from '../player';
 import { arabic, ayahNo, getMarks, hizbLabel, juzOf, pageLines, pageRange, PAGES, quran, ref, setLast, setMarks, setStop, surahName, surahOf, tafsir, TAFSIR, type Stop, type Tafsir } from '../quran';
 import * as store from '../store';
 import { F, useTheme } from '../theme';
@@ -154,6 +155,7 @@ export default function Reader({ page: first, focus, track, onClose }: { page: n
           <Glass liquid radius={26} style={{ padding: 10, backgroundColor: t.solid }}>
             <View style={{ flexDirection: 'row', alignItems: 'center', paddingHorizontal: 6 }}>
               <T style={{ flex: 1, fontFamily: F.semi }}>{ref(sel)}</T>
+              <IconBtn icon={Play} weight="fill" color={t.pri} label="استمع من هنا" onPress={() => { playFrom(sel); setSel(null); }} />
               <IconBtn icon={ShareNetwork} label="مشاركة الآية" onPress={() => { Share.share({ message: `﴿${quran().e[sel]}﴾ [${ref(sel)}]` }).catch(() => {}); }} />
               <IconBtn icon={X} label="إلغاء التحديد" onPress={() => setSel(null)} />
             </View>

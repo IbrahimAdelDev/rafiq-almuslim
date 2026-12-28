@@ -5,10 +5,11 @@ import * as Notifications from 'expo-notifications';
 import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { AppState, Keyboard, Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { AppState, Keyboard, Linking, Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaProvider, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { alarmStatus, askAlarms, setupNotifications, stopSound, syncAlarms } from './src/alarms';
 import { registerBackground } from './src/background';
+import { askMic, canHear } from './src/ear';
 import { firstRun, refreshQuietly } from './src/location';
 import Adhkar from './src/screens/Adhkar';
 import Prayer from './src/screens/Prayer';
@@ -21,12 +22,16 @@ import Voice from './src/screens/Voice';
 import VoiceSettings from './src/screens/VoiceSettings';
 import { hijri } from './src/hijri';
 import { BookOpenText, GearSix, HandsPraying, ListChecks, LockKey, Moon, Mosque, Sun, Wallet } from './src/icons';
+import { native } from './src/native';
+import { MINI, MiniPlayer } from './src/screens/Player';
+import { start as startPlayer, usePlay } from './src/player';
 import { deviceTz, getSettings } from './src/prayer';
 import { clean as cleanAudio } from './src/recite';
 import * as store from './src/store';
 import { F, ThemeProvider, useTheme, useToggleTheme } from './src/theme';
 import { Backdrop, Glass, IconBtn, LIQUID } from './src/ui';
-import { getVoice } from './src/voicecfg';
+import { say } from './src/say';
+import { getVoice, setVoice } from './src/voicecfg';
 import { updateWidget } from './src/widget';
 
 const startTz = deviceTz();
@@ -49,6 +54,10 @@ function Main() {
   const [reading, setReading] = useState(false);
   /** الجزء المطلوب فتحه بعد الضغط على إشعار تذكير */
   const [jump, setJump] = useState<string | null>(null);
+  /** اختصار «وضع الصوت» من الضغطة الطويلة على أيقونة التطبيق */
+  const enterVoice = useCallback(async () => { setSettings(false); setVoiceSet(false); setVoice({ on: true }); setVoiceOn(true); if (canHear()) await askMic(); }, []);
+  const exitVoice = () => { setVoiceOn(false); setTimeout(() => { say('وضع الصوت اتقفل. عشان ترجّعه: الإعدادات، وضع الصوت.'); }, 400); banner('وضع الصوت اتقفل. عشان ترجّعه: الإعدادات، وضع الصوت', 9000); };
+  const audio = usePlay();
   const target = useRef<React.ComponentRef<typeof View>>(null);
   const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
   const ringing = useRef(false);
@@ -86,7 +95,11 @@ function Main() {
       await updateWidget();
       } finally { busy = false; }
     };
-    cleanAudio();
+    startPlayer(); cleanAudio();
+    try { native?.setShortcut('voice', 'وضع الصوت', 'rafiqalmuslim://voice'); } catch { /* نسخة قديمة */ }
+    const link = (url?: string | null) => { if (url && /^rafiqalmuslim:\/+voice/.test(url)) enterVoice(); };
+    Linking.getInitialURL().then(link).catch(() => {});
+    const l = Linking.addEventListener('url', (e) => link(e.url));
     store.dropOld(['az_', 'pm_2'], store.dayKey());
     setupNotifications().catch(() => {}).then(wake).then(registerBackground);
     const a = AppState.addEventListener('change', (x) => { if (x === 'active') wake(); });
@@ -102,10 +115,10 @@ function Main() {
     try { const x = Notifications.getLastNotificationResponse(); if (x) { follow(x.notification.request.content.data); Notifications.clearLastNotificationResponse(); } } catch { /* مفيش */ }
     const midnight = setInterval(() => setDay(store.dayKey()), 30000);
     const k1 = Keyboard.addListener('keyboardDidShow', () => setKb(true)), k2 = Keyboard.addListener('keyboardDidHide', () => setKb(false));
-    return () => { a.remove(); n.remove(); r.remove(); k1.remove(); k2.remove(); clearInterval(midnight); };
+    return () => { l.remove(); a.remove(); n.remove(); r.remove(); k1.remove(); k2.remove(); clearInterval(midnight); };
   }, [banner]);
 
-  const full = reading && tab === 'qu', bottom = ins.bottom + 104, now = new Date();
+  const full = reading && tab === 'qu', bottom = ins.bottom + 104 + (audio.on ? MINI : 0), now = new Date();
   const date = `${['الأحد', 'الاثنين', 'الثلاثاء', 'الأربعاء', 'الخميس', 'الجمعة', 'السبت'][now.getDay()]} ${hijri(now, getSettings().hijri).text}`;
   const page = (k: Tab, el: React.ReactNode, scroll = true) => !seen.has(k) ? null : (
     <View key={k} style={{ flex: 1, display: tab === k ? 'flex' : 'none' }}>
@@ -124,7 +137,7 @@ function Main() {
     <View style={{ flex: 1, backgroundColor: t.bg }}>
       <StatusBar style={t.dark ? 'light' : 'dark'} />
       <Backdrop />
-      {settings || voiceSet ? null : <Voice go={jump} onGo={landed} onSettings={() => setVoiceSet(true)} />}
+      {settings || voiceSet ? null : <Voice go={jump} onGo={landed} onSettings={() => setVoiceSet(true)} onExit={exitVoice} />}
       {sheet}{voiceSheet}{alert}
     </View>
   );
@@ -144,7 +157,7 @@ function Main() {
               <IconBtn glass icon={GearSix} label="الإعدادات" onPress={() => setSettings(true)} />
             </View>
           )}
-          {page('pr', <Prayer active={tab === 'pr'} rev={rev} banner={banner} jump={jump} onJump={landed} />)}
+          {page('pr', <Prayer active={tab === 'pr'} rev={rev} banner={banner} jump={jump} onJump={landed} onVoice={() => setVoiceSet(true)} />)}
           {page('qu', <Quran onReader={setReading} pad={bottom} hifz={jump === 'hifz'} onHifz={landed} />, false)}
           {page('az', <Adhkar day={day} active={tab === 'az'} pad={bottom} jump={jump} onJump={landed} />, false)}
           {page('mo', <Money day={day} banner={banner} zakat={jump === 'zakat'} onZakat={landed} />)}
@@ -168,6 +181,7 @@ function Main() {
           </View>
         </Glass>
       )}
+      {full || (kb && Platform.OS === 'android') ? null : <MiniPlayer bottom={ins.bottom + 86} />}
       {sheet}{voiceSheet}{alert}
     </View>
   );

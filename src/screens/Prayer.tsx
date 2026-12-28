@@ -3,11 +3,11 @@ import { AppState, Linking, Pressable, Text, useWindowDimensions, View } from 'r
 import Svg, { Circle, Line, Path } from 'react-native-svg';
 import { alarmStatus, askAlarms, syncAlarms, type AlarmStatus } from '../alarms';
 import { hijri } from '../hijri';
-import { Bell, BellSlash, CloudSun, MapPin, Moon, MoonStars, SquaresFour, Sun, SunDim, SunHorizon } from '../icons';
+import { Bell, BellSlash, CloudSun, MapPin, Microphone, Moon, MoonStars, SquaresFour, Sun, SunDim, SunHorizon, X } from '../icons';
 import { locate } from '../location';
 import { alarmOn, fmt, getPlace, getSettings, METHODS, methodId, NAMES, ORDER, saveSettings, timesFor, upcoming } from '../prayer';
 import type { DayTimes, PrayerKey } from '../solar';
-import { pad } from '../store';
+import * as store from '../store';
 import { F, useTheme } from '../theme';
 import { Btn, Card, IconBtn, num, Sheet, T } from '../ui';
 import { canPin, pinWidget, updateWidget, type WidgetKind } from '../widget';
@@ -39,7 +39,7 @@ function Arc({ times, now, next, children }: { times: DayTimes; now: number; nex
 /** بيتحدّث كل دقيقة، مش كل ثانية زي العدّاد */
 const WorshipM = memo(Worship);
 
-export default function Prayer({ active, rev, banner, jump, onJump }: { active: boolean; rev: number; banner: (m: string) => void; jump?: string | null; onJump?: () => void }) {
+export default function Prayer({ active, rev, banner, jump, onJump, onVoice }: { active: boolean; rev: number; banner: (m: string) => void; jump?: string | null; onJump?: () => void; onVoice?: () => void }) {
   const t = useTheme();
   const [now, setNow] = useState(() => new Date());
   const [set, setSet] = useState(getSettings);
@@ -85,14 +85,26 @@ export default function Prayer({ active, rev, banner, jump, onJump }: { active: 
     setPlace(getPlace()); syncAlarms(); updateWidget(); banner('تم تحديث موقعك');
   };
 
+  const [tip, setTip] = useState(() => !store.get('voiceTip', false));
+  const seenTip = () => { store.set('voiceTip', true); setTip(false); };
   return (
     <>
+      {tip && onVoice ? (
+        <Card>
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
+            <Microphone size={28} color={t.pri} weight="fill" />
+            <View style={{ flex: 1 }}><T style={{ fontFamily: F.semi }}>وضع الصوت لضعاف البصر</T><T mut>التطبيق كله بالكلام والسمع: القرآن والأذكار والمواقيت.</T></View>
+            <IconBtn icon={X} color={t.mut} label="إخفاء" onPress={seenTip} />
+          </View>
+          <Btn small solo style={{ marginTop: 10 }} title="إزاي أشغّله وأقفله" onPress={() => { seenTip(); onVoice(); }} />
+        </Card>
+      ) : null}
       <RamadanTop minute={Math.floor(sec / 60)} rev={rev} onPress={openRam} />
       <Card style={{ paddingTop: 20, paddingBottom: 14 }}>
         <Arc times={today} now={now.getTime()} next={u.tomorrow ? 'Fajr' : u.key}>
           <T mut style={{ fontSize: 13, lineHeight: 20 }}>{u.tomorrow ? 'الصلاة القادمة غدًا' : 'الصلاة القادمة'}</T>
           <Text style={{ fontFamily: F.head, fontSize: 32, lineHeight: 48, color: t.tx }}>{NAMES[u.key]}</Text>
-          <Text accessibilityLabel={`باقي ${Math.floor(left / 3600)} ساعة و${Math.floor(left / 60) % 60} دقيقة`} style={[{ fontFamily: F.bold, fontSize: 30, lineHeight: 42, color: t.pri }, num]}>{`${Math.floor(left / 3600)}:${pad(Math.floor(left / 60) % 60)}:${pad(left % 60)}`}</Text>
+          <Text accessibilityLabel={`باقي ${Math.floor(left / 3600)} ساعة و${Math.floor(left / 60) % 60} دقيقة`} style={[{ fontFamily: F.bold, fontSize: 30, lineHeight: 42, color: t.pri }, num]}>{`${Math.floor(left / 3600)}:${store.pad(Math.floor(left / 60) % 60)}:${store.pad(left % 60)}`}</Text>
         </Arc>
       </Card>
 

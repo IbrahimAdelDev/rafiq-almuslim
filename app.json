@@ -3,7 +3,7 @@
     "name": "رفيق المسلم",
     "slug": "rafiq-almuslim",
     "scheme": "rafiqalmuslim",
-    "version": "4.5.0",
+    "version": "4.6.0",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "automatic",
@@ -16,6 +16,7 @@
       "supportsTablet": true,
       "bundleIdentifier": "com.ibrahimadel.rafiqalmuslim",
       "infoPlist": {
+        "UIBackgroundModes": ["audio"],
         "CFBundleDevelopmentRegion": "ar",
         "CFBundleLocalizations": [
           "ar"
